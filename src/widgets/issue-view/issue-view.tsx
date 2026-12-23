@@ -91,7 +91,7 @@ export function IssueView({ issue, results, trend, related, home = false }: { is
       {share ? (
         <Breakdown data-breakdown>
           <OverallOpinion points={trend}>
-            <p>{results.n?.toLocaleString("ko-KR")}명 이상이 참여했어요.</p>
+            <p>{results.n?.toLocaleString("ko-KR")}명이 참여했어요.</p>
             <ShareBar share={share} />
             <Shares>
               <span>찬성 <b>{share.yes}%</b></span>

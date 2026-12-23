@@ -9,3 +9,10 @@ export async function send<T = unknown>(method: "POST" | "PUT" | "DELETE", url: 
     return { error: "연결이 끊겼어요. 인터넷을 확인하고 다시 시도해 주세요.", status: 0 };
   }
 }
+
+/** 바뀌지 않는 공개 JSON을 받는다. 실패하면 던져서 부르는 쪽이 알 수 있게 한다. */
+export async function getJson<T>(url: string): Promise<T> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json();
+}

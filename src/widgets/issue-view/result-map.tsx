@@ -1,8 +1,10 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import useSWRImmutable from "swr/immutable";
 import styled from "styled-components";
 import { SIDOS } from "@/entities/district";
 import { leaningText, type Demographics, type DistrictResult } from "@/entities/issue";
+import { getJson } from "@/shared/api";
 import { Button, Segments, Select, subText, TextButton } from "@/shared/ui";
 
 import { active, axes, DateNote, group, label, privacy, titles, type Axis, type Filters } from "./groups";
@@ -76,7 +78,6 @@ const MODES = {
   },
 };
 type Mode = keyof typeof MODES;
-let cached: Promise<MapData> | undefined;
 
 type Props = {
   results: Record<string, DistrictResult>;
@@ -88,8 +89,8 @@ type Props = {
 };
 
 export function ResultMap({ results, data, filters, setFilters, selected, setSelected }: Props) {
-  const [map, setMap] = useState<MapData>();
-  const [failed, setFailed] = useState(false);
+  /* 지도는 바뀌지 않으므로 한 번 받은 것을 계속 쓴다. 실패하면 새로고침을 안내하고 혼자 되풀이해 받지 않는다. */
+  const { data: map, error: failed } = useSWRImmutable<MapData>("/map.json", getJson, { shouldRetryOnError: false });
   const [mode, setMode] = useState<Mode>("yes");
   const sido = filters.sido ?? -1;
   const keys = active(filters);
@@ -116,11 +117,6 @@ export function ResultMap({ results, data, filters, setFilters, selected, setSel
     setSelected();
     if (axis !== "sido") setMode("yes");
   }
-
-  useEffect(() => {
-    cached ??= fetch("/map.json").then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
-    cached.then(setMap, () => { cached = undefined; setFailed(true); });
-  }, []);
 
   const view = MODES[mode];
   const region = map && sido >= 0 ? map.S[sido] : undefined;
@@ -167,7 +163,7 @@ export function ResultMap({ results, data, filters, setFilters, selected, setSel
         </Filter>
       )}
       {!!keys.length && data && !selected && <Pick aria-live="polite">
-        {current ? <><h3>{current.n.toLocaleString("ko-KR")}명 이상</h3>
+        {current ? <><h3>{current.n.toLocaleString("ko-KR")}명</h3>
           <p>찬성 {current.yes}% · 반대 {current.no}% · 잘 모르겠음 {current.unsure}%</p></> : <h3>비공개</h3>}
         {grouped ? <DateNote data={data} self={keys.some(k => k === "age" || k === "gender")} /> : <p>{data.asOf} 기준이에요.</p>}
         {full && <TextButton type="button" onClick={() => change(keys[1], -1)}>{titles[keys[1]]} 조건 해제</TextButton>}
@@ -209,7 +205,7 @@ export function ResultMap({ results, data, filters, setFilters, selected, setSel
               <p>
                 {!chosen ? (mode === "yes" ? "숫자는 찬성 비율이에요. " : "") + "지역을 누르면 자세한 결과가 나와요."
                   : !result ? "비공개"
-                  : `찬성 ${result.yes}%, 평균 성향 ${result.leaning === null ? "비공개" : leaningText(result.leaning)}, 참여자 ${result.n}명 이상`}
+                  : `찬성 ${result.yes}%, 평균 성향 ${result.leaning === null ? "비공개" : leaningText(result.leaning)}, 참여자 ${result.n.toLocaleString("ko-KR")}명`}
               </p>
             </Pick>
             <Rows>

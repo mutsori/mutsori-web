@@ -98,7 +98,7 @@ const deviceTraits = () =>
     navigator.hardwareConcurrency, navigator.maxTouchPoints, Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.language].join("|").slice(0, 500);
 
 export function Voice({ issue }: { issue: number }) {
-  const { me, refresh } = useMe();
+  const { me, refresh, patch, failed } = useMe();
   const router = useRouter();
   const path = usePathname();
   /** 골랐지만 아직 보내지 않은 것. 밀어야 보낸다. */
@@ -166,7 +166,7 @@ export function Voice({ issue }: { issue: number }) {
     if (choice === saved) { setSaid("same"); return lock(); }
     sending.current = true;
     setPending(choice);
-    const result = await send("POST", "/api/voice", { issue, choice, baseRevision: me.revisions[issue] ?? 0, device: deviceTraits() });
+    const result = await send<{ revision?: number; held?: boolean }>("POST", "/api/voice", { issue, choice, baseRevision: me.revisions[issue] ?? 0, device: deviceTraits() });
     sending.current = false;
     if (result.error !== undefined) {
       if (result.status === 401) return router.push(`/login?next=${next}`);
@@ -177,7 +177,10 @@ export function Voice({ issue }: { issue: number }) {
       focusTo.current = choice;
     } else {
       if (!me.demographics && !Object.keys(me.voices).length) setInvite(true);
-      await refresh();
+      const { revision, held } = result.data ?? {};
+      /* 응답에 든 값만으로 고칠 수 있으면 내 정보를 통째로 다시 받지 않는다. 보류 상태가 달라졌으면 까닭까지 알아야 해서 다시 받는다. */
+      if (typeof revision === "number" && held === Boolean(me.held)) patch((now) => ({ ...now, voices: { ...now.voices, [issue]: choice }, revisions: { ...now.revisions, [issue]: revision } }));
+      else await refresh();
       setSaid("new");
       lock();
     }
@@ -214,7 +217,8 @@ export function Voice({ issue }: { issue: number }) {
         ) : <Pill data-in key={saved ? "open" : "empty"}>{saved ? "바꿀 의견을 골라 주세요." : "하나를 고르고 밀어서 목소리를 내요."}</Pill>}
         <Below>
           {/* 왼쪽 칸에는 한 번에 하나만 둔다. 줄이 늘면 아래 화면이 밀린다. */}
-          {error ? <p role="alert">{error}</p>
+          {failed ? <TextButton type="button" data-easy onClick={refresh}>내 정보를 불러오지 못했어요. 다시 시도하기</TextButton>
+            : error ? <p role="alert">{error}</p>
             /* 밀기 어려운 사람을 위한 길. 트랙을 눌러 본 뒤에 보이고, 자판으로는 트랙에서 바로 낼 수 있다. */
             : sliding && easy && !pending ? <TextButton type="button" data-easy onClick={() => speak(sliding)}>밀기 어려우면 눌러서 내기</TextButton>
             : locked && said === "new" && invite && me && !me.demographics ? <TextLink href="/me#demographics">나이대·성별도 입력하기</TextLink>

@@ -116,6 +116,7 @@ src/entities/leaning/index.ts
 src/entities/leaning/model.ts
 src/entities/me/hold-notice.tsx
 src/entities/me/index.ts
+src/entities/me/load.ts
 src/entities/me/me.tsx
 src/features/voice/index.ts
 src/features/voice/pending.ts

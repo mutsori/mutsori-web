@@ -83,12 +83,12 @@ export function Comparison({ results, filters }: { results: Results; filters: Fi
         {snapshot && <DateNote data={snapshot} />}
         {!hidden && !!total && axis !== "side" && <Disclosure>
           <summary>참여자 구성 보기</summary>
-          <p>해당 조건의 참여자 중 각 집단이 차지하는 비율이에요. 인원은 10명 단위로 내리고 미입력과 비공개 집단은 표시하지 않아요.</p>
+          <p>해당 조건의 참여자 중 각 집단이 차지하는 비율이에요. 미입력과 비공개 집단은 표시하지 않아요.</p>
           {rows.map(({ name, n }) => {
             if (!n) return null;
             const percent = Math.round(n / total * 100);
             return <Band key={name}>
-              <span>{name}<small>{n.toLocaleString("ko-KR")}명 이상</small></span>
+              <span>{name}<small>{n.toLocaleString("ko-KR")}명</small></span>
               <b>{percent ? percent + "%" : "1% 미만"}</b>
               <span data-track aria-hidden><i style={{ width: percent + "%" }} /></span>
             </Band>;

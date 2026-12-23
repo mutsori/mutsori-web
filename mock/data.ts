@@ -62,11 +62,11 @@ function build(slug: string): Results {
     return { yes, no: 100 - yes - unsure, unsure };
   };
   // 열 칸에 한 칸쯤은 비공개 모습을 보여 준다.
-  const group = (): GroupResult => (roll(0, 9) === 0 ? null : { ...share(15), n: roll(3, 60) * 10 });
-  const overall = { n: roll(200, 900) * 10, share: share(0) };
+  const group = (): GroupResult => (roll(0, 9) === 0 ? null : { ...share(15), n: roll(30, 600) });
+  const overall = { n: roll(2000, 9000), share: share(0) };
   const districts: Record<string, DistrictResult> = {};
   for (const { code } of DISTRICTS) {
-    if (roll(0, 11) > 0) districts[code] = { n: roll(3, 40) * 10, yes: share(20).yes, leaning: roll(0, 7) === 0 ? null : roll(-45, 45) };
+    if (roll(0, 11) > 0) districts[code] = { n: roll(30, 400), yes: share(20).yes, leaning: roll(0, 7) === 0 ? null : roll(-45, 45) };
   }
   const axes: Record<string, string[]> = { sido: SIDOS, side: [...SIDES], age: [...AGE_BANDS], gender: ["m", "f"] };
   const names = Object.keys(axes);
@@ -98,7 +98,7 @@ export async function getTrend(issueId: number, { n, share }: Pick<Results, "n" 
     const yes = share.yes + Math.round(left / 4) + (left ? roll(-1, 1) : 0);
     return {
       day: koreanDay(new Date(Date.now() - left * 86400000)),
-      n: Math.max(100, Math.round((n * (k + 1)) / 300) * 10),
+      n: Math.max(100, Math.round((n * (k + 1)) / 30)),
       share: { yes, no: 100 - yes - share.unsure, unsure: share.unsure },
     };
   });
