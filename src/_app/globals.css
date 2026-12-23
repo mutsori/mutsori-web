@@ -1,0 +1,95 @@
+html {
+  color-scheme: light dark;
+  --surface: light-dark(#ffffff, #14171d);
+  --ink: light-dark(#17181c, #e1e3e7);
+  --sub: light-dark(#4a4d57, #aeb5c1);
+  --line: light-dark(#c9ccd3, #383e49);
+  --field: light-dark(#797e89, #929daf);
+  --soft: light-dark(#f1f2f5, #222832);
+  --hover: light-dark(#e3e5ea, #343c49);
+  --error: light-dark(#a3131d, #ff9a9f);
+  --yes: light-dark(#0b7a5e, #67b39a);
+  --no: light-dark(#9579d8, #aa93cf);
+  --on-no: #17181c;
+  --unsure: light-dark(#5b5e68, #9ea7b5);
+  --left: light-dark(#1746a2, #87a7d1);
+  --right: light-dark(#c2202b, #d99399);
+  --center: light-dark(#8e8997, #aaa4b6);
+  --map-no: light-dark(#9579d8, #af98d1);
+  --no-light: light-dark(#bba6e8, #8876a3);
+  --yes-light: light-dark(#66b59b, #558b79);
+  --map-center: light-dark(#dcdcd6, #81838a);
+  --left-light: light-dark(#7ea6e0, #647e9e);
+  --right-light: light-dark(#ee9a94, #a26f75);
+  --leaning-center: light-dark(#d3cfd8, #81838a);
+  --map-bg: light-dark(#e9ebf0, #1b2029);
+  --divider: light-dark(#dfe1e6, #383e49);
+  --active: light-dark(#eceef2, #343c49);
+  --score: light-dark(#d9dce3, #222832);
+  --boundary: light-dark(#17181c, #14171d);
+  --selected: light-dark(#17181c, #5f6b80);
+  --on-selected: light-dark(#ffffff, #ffffff);
+  --banner: light-dark(#17181c, #282d36);
+  --banner-text: light-dark(#ffffff, #c4cad3);
+  --hidden-edge: light-dark(#4a4d57, #858e9b);
+  --scrim: rgb(10 12 17 / 58%);
+
+  /* 글자 크기. 작은 것부터 14, 14, 16, 16, 18, 20, 24, 27px. */
+  --text-xs: .875rem;
+  --text-sm: .875rem;
+  --text-md: 1rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-brand: 1.4375rem;
+  --text-brand-wide: 1.625rem;
+  --text-survey: 1.5625rem;
+  --text-answer: 1.0625rem;
+  --text-score: 2.5rem;
+  --text-profile: 1.875rem;
+  --text-question: clamp(1.375rem,2.1vw,1.75rem);
+  --text-title: 1.6875rem;
+
+  /* 간격. 4px 단위. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* 모서리. 누르는 것, 묶음 면, 알약 모양. */
+  --radius-control: 8px;
+  --radius-panel: 10px;
+  --radius-pill: 999px;
+
+  /* 그림자는 화면 위에 뜨는 목록에만 쓴다. */
+  --shadow-floating: 0 6px 22px rgb(0 0 0 / 20%);
+
+  /* 크기. 손가락으로 누르는 최소 높이와 버튼·입력 높이. */
+  --tap: 44px;
+  --control: 48px;
+
+  /* 화면 폭. @media에 쓰는 기준은 shared/ui/tokens.ts에 있다. */
+  --page-wide: 1320px;
+  --page-narrow: 720px;
+  --page-slim: 480px;
+  --sidebar: 272px;
+}
+html[data-theme=light] { color-scheme:light }
+html[data-theme=dark] { color-scheme:dark }
+::placeholder { color:var(--sub); opacity:1 }
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{display:flex;flex-direction:column;min-height:100dvh;margin:0;background:var(--surface);color:var(--ink);font-family:"IBM Plex Sans KR",sans-serif;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+a{color:inherit}
+h1,h2,h3,p,ul{margin:0}
+h1{font-size:var(--text-title);line-height:1.32;text-wrap:balance}
+h2{font-size:var(--text-lg);line-height:1.4}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
