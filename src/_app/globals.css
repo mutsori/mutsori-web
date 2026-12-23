@@ -84,7 +84,18 @@ html[data-theme=dark] { color-scheme:dark }
 ::placeholder { color:var(--sub); opacity:1 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{display:flex;flex-direction:column;min-height:100dvh;margin:0;background:var(--surface);color:var(--ink);font-family:"IBM Plex Sans KR",sans-serif;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+/*
+ * 웹 글꼴이 조각조각 도착하는 동안 쓰는 기기 글꼴을 IBM Plex Sans KR의 높이(위 1.085em, 아래 .415em)에 맞춘다.
+ * 맞추지 않으면 두 글꼴이 한 줄에 섞일 때 줄이 높아지고, 폭이 달라 줄 수가 바뀌어 화면이 밀린다.
+ * Apple SD Gothic Neo는 한글 폭(.865em)이 Plex(.892em)보다 좁아 본문에서 잰 폭 비율대로 2.3% 키웠고, 높이 값은 그만큼 나눴다. 나머지는 재지 못해 높이만 맞춘다.
+ */
+@font-face{font-family:"Plex Fallback Apple";font-weight:400;src:local("AppleSDGothicNeo-Regular");size-adjust:102.3%;ascent-override:106.06%;descent-override:40.57%;line-gap-override:0%}
+@font-face{font-family:"Plex Fallback Apple";font-weight:500;src:local("AppleSDGothicNeo-Medium");size-adjust:102.3%;ascent-override:106.06%;descent-override:40.57%;line-gap-override:0%}
+@font-face{font-family:"Plex Fallback Apple";font-weight:700;src:local("AppleSDGothicNeo-Bold");size-adjust:102.3%;ascent-override:106.06%;descent-override:40.57%;line-gap-override:0%}
+@font-face{font-family:"Plex Fallback Malgun";font-weight:400;src:local("Malgun Gothic");ascent-override:108.5%;descent-override:41.5%;line-gap-override:0%}
+@font-face{font-family:"Plex Fallback Malgun";font-weight:700;src:local("Malgun Gothic Bold");ascent-override:108.5%;descent-override:41.5%;line-gap-override:0%}
+@font-face{font-family:"Plex Fallback Noto";src:local("Noto Sans CJK KR"),local("Noto Sans KR");ascent-override:108.5%;descent-override:41.5%;line-gap-override:0%}
+body{display:flex;flex-direction:column;min-height:100dvh;margin:0;background:var(--surface);color:var(--ink);font-family:"IBM Plex Sans KR","Plex Fallback Apple","Plex Fallback Malgun","Plex Fallback Noto",sans-serif;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
 a{color:inherit}
 h1,h2,h3,p,ul{margin:0}
 h1{font-size:var(--text-title);line-height:1.32;text-wrap:balance}

@@ -5,44 +5,45 @@ import styled from "styled-components";
 import type { Choice } from "@/entities/issue";
 import { HoldNotice, useMe } from "@/entities/me";
 import { send } from "@/shared/api";
-import { buttonStyle, CheckIcon, ErrorText, SlideToConfirm, Sub, subText, TextButton, TextLink } from "@/shared/ui";
+import { buttonStyle, CheckIcon, InfoTip, SlideToConfirm, TextButton, TextLink } from "@/shared/ui";
 import { forgetChoice, keepChoice, recallChoice } from "./pending";
 
 const Speak = styled.section`
   position:relative; border-bottom:1px solid var(--line); padding-bottom:18px; margin-top:-6px; container-type:inline-size;
-  > [aria-live] { margin-top:var(--space-2) }
   /* 상태는 여기서 한 번만 읽어 주고 보이는 글에는 aria-live를 두지 않는다. */
   > [role=status] { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
 `;
-/** 단추 아래 자리. 고르기 전, 미는 중, 낸 뒤에 높이가 같아 아래 화면이 밀리지 않는다. */
+/**
+ * 단추 아래 자리. 고르기 전, 고른 뒤, 보내는 중, 낸 뒤 모두 같은 크기의 알약 하나와 그 아래 한 줄이라
+ * 상태가 바뀌어도 아래 화면이 밀리지 않고 글의 높이도 그대로다.
+ */
 const Stage = styled.div`
-  --slide-color:var(--unsure);
+  --slide-color:var(--unsure); --slide-on:var(--surface);
   max-width:34rem; margin-top:var(--space-2);
   &[data-pick="1"] { --slide-color:var(--yes) }
-  &[data-pick="2"] { --slide-color:var(--no) }
-`;
-const Main = styled.div`
-  position:relative; display:flex; align-items:center; min-height:56px;
-  p { ${subText} }
-  p[data-strong] { color:inherit; font-size:var(--text-base) }
-  p[data-done] { display:flex; align-items:center; gap:var(--space-2); font-weight:700 }
-  p[data-done] svg { flex:none }
-  /* 보내는 동안 접힌 손잡이 왼쪽에 둔다. */
-  [data-sending] { position:absolute; right:68px; max-width:calc(100% - 68px); ${subText} }
+  &[data-pick="2"] { --slide-color:var(--no); --slide-on:var(--on-no) }
+  [data-tip] { flex:none; display:inline-flex; width:16px; height:16px; margin-left:4px }
   @media (prefers-reduced-motion:no-preference) {
-    [data-slide] { animation:voice-in .15s ease-out }
-    [data-sending] { animation:voice-in .2s .15s ease-out backwards }
-    [data-fresh] svg path { stroke-dasharray:1; animation:voice-check .35s .1s ease-out backwards }
+    [data-in] { animation:voice-in .15s ease-out }
     @keyframes voice-in { from { opacity:0 } }
-    @keyframes voice-check { from { stroke-dashoffset:1 } }
   }
-  /* 움직임을 줄이면 손잡이가 접히지 않으므로 글이 겹치지 않게 감춘다. 보내는 중인 것은 상태 영역이 읽어 준다. */
-  @media (prefers-reduced-motion:reduce) { [data-sending] { display:none } }
-  [data-slide] { width:100% }
 `;
+/** 밀기 트랙과 크기, 테두리, 글자가 같은 알약. 누르는 것이 아니라 고르기 전의 안내를 담는다. */
+const Pill = styled.p`
+  display:flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:56px; padding:5px var(--space-4);
+  border:1px solid var(--line); border-radius:var(--radius-pill); background:var(--soft); color:var(--sub);
+  /* 글자 크기와 줄 높이는 밀기와 같아야 글의 높이가 1px도 어긋나지 않는다. */
+  font-size:min(var(--text-md), 21px); font-weight:500; line-height:1.12; text-align:center; text-wrap:balance;
+`;
+/** 알약 아래 한 줄. 왼쪽 칸의 글은 자기 칸 안에서 줄을 바꾸고 오른쪽 단추 자리는 움직이지 않는다. */
 const Below = styled.div`
-  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 var(--space-3); min-height:var(--tap); margin-top:var(--space-2);
-  [data-easy] { font-size:var(--text-sm) }
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--space-3); min-height:var(--tap); margin-top:var(--space-2);
+  p, a, [data-easy] { font-size:var(--text-sm); line-height:1.3 }
+  p { color:var(--sub) }
+  p[role=alert] { color:var(--error) }
+  a, [data-easy] { justify-content:flex-start; text-align:left }
+  /* 좁으면 글 칸이 너무 좁아 오류가 서너 줄이 되므로 처음부터 두 줄로 나눠 둔다. 단추가 없을 때도 그 줄은 비워 둔다. */
+  @container (max-width:19rem) { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(2.4rem,auto) var(--tap); gap:0; justify-items:start }
 `;
 /**
  * 잠금을 풀고 다시 잠그는 단추. 두 글자를 한 칸에 겹쳐 두어 폭이 긴 쪽에 맞고, 누르면 글자와 자물쇠 고리만 바뀐다.
@@ -50,7 +51,8 @@ const Below = styled.div`
  */
 const Swap = styled.button`
   ${buttonStyle}
-  gap:6px; min-height:var(--tap); margin-left:auto; padding:0 var(--space-3); border-color:var(--field); font-size:var(--text-md);
+  gap:6px; grid-column:2; min-height:var(--tap); padding:0 var(--space-3); border-color:var(--field); font-size:var(--text-md);
+  @container (max-width:19rem) { grid-column:1; grid-row:2; justify-self:end }
   svg { flex:none; overflow:visible }
   [data-shackle] { transform-box:view-box; transform-origin:5.5px 7.5px }
   &[data-open] [data-shackle] { transform:rotate(-24deg) }
@@ -106,8 +108,8 @@ export function Voice({ issue }: { issue: number }) {
   const [invite, setInvite] = useState(false);
   /** 낸 뒤에는 잠가 두고, ‘다시 고르기’를 눌러야 풀린다. */
   const [open, setOpen] = useState(false);
-  /** 이번에 들어와서 낸 것인지. 새로고침한 뒤에는 움직임과 반영 안내를 보이지 않는다. */
-  const [fresh, setFresh] = useState(false);
+  /** 이번에 들어와서 밀어 낸 것인지. 새로고침한 뒤에는 움직임과 알림이 없다. 같은 의견을 다시 낸 때("same")는 집계가 그대로라 반영 안내도 없다. */
+  const [said, setSaid] = useState<"new" | "same" | null>(null);
   /** 트랙을 밀지 않고 눌렀으면 눌러서 내는 방법을 보여 준다. */
   const [easy, setEasy] = useState(false);
   const choices = useRef<HTMLDivElement>(null);
@@ -117,6 +119,8 @@ export function Voice({ issue }: { issue: number }) {
   /* 잠기거나 풀린 직후에 같은 자리를 또 눌러 바로 되돌아가지 않게 그때를 적어 둔다. */
   const toggledAt = useRef(0);
   const sending = useRef(false);
+  /** 밀기는 민 순간 스스로 도는 모습이 된다. 보내지 않고 끝난 때에는 새로 그려 처음 모습으로 돌린다. */
+  const [slideKey, setSlideKey] = useState(0);
   const ready = Boolean(me?.residence);
   const saved = me?.voices[issue];
 
@@ -135,25 +139,32 @@ export function Voice({ issue }: { issue: number }) {
     focusTo.current = null;
     target.focus({ preventScroll: true });
   });
+  // 로그인하러 떠났다가 뒤로 가기로 되살아난 화면에서 밀기가 도는 채로 남지 않게 한다.
+  useEffect(() => {
+    const back = (event: PageTransitionEvent) => { if (event.persisted) setSlideKey((k) => k + 1); };
+    addEventListener("pageshow", back);
+    return () => removeEventListener("pageshow", back);
+  }, []);
   const lock = () => { setOpen(false); setPicked(null); focusTo.current = "again"; toggledAt.current = performance.now(); };
 
   function pick(choice: Choice) {
     forgetChoice();
     setError("");
-    if (choice === saved) return lock();
     setPicked(choice);
   }
 
   async function speak(choice: Choice) {
-    if (sending.current || me === undefined) return;
+    if (sending.current || me === undefined) return setSlideKey((k) => k + 1);
     const next = encodeURIComponent(path);
     if (me === null || !me.residence) {
       keepChoice(issue, choice);
       return router.push(`/${me ? "welcome" : "login"}?next=${next}`);
     }
-    sending.current = true;
     forgetChoice();
     setError("");
+    /* 이미 낸 의견과 같으면 바뀔 것이 없으니 보내지 않고 다시 잠근다. */
+    if (choice === saved) { setSaid("same"); return lock(); }
+    sending.current = true;
     setPending(choice);
     const result = await send("POST", "/api/voice", { issue, choice, baseRevision: me.revisions[issue] ?? 0, device: deviceTraits() });
     sending.current = false;
@@ -167,51 +178,54 @@ export function Voice({ issue }: { issue: number }) {
     } else {
       if (!me.demographics && !Object.keys(me.voices).length) setInvite(true);
       await refresh();
-      setFresh(true);
+      setSaid("new");
       lock();
     }
     setPending(null);
   }
 
   const locked = saved !== undefined && !open && !pending;
-  const shown = pending ?? picked ?? saved;
-  const sliding = pending ?? (picked !== saved ? picked : null);
+  /* 풀어 둔 동안에는 낸 의견을 채우지 않고 체크만 남긴다. 그래야 같은 의견을 다시 고른 것이 눈에 보인다. */
+  const shown = pending ?? picked ?? (locked ? saved : undefined);
+  const sliding = pending ?? picked;
+  const fresh = said !== null;
+  const tone = sliding ?? saved;
   return (
     <Speak id="speak" tabIndex={-1}>
       <h2>목소리 내기</h2>
       <Choices ref={choices}>
         {CHOICES.map((label, k) => (
-          <button key={label} type="button" data-choice={k + 1} aria-pressed={shown === k + 1} disabled={me === undefined || pending !== null || locked} onClick={() => pick((k + 1) as Choice)}>
-            {label}{locked && saved === k + 1 && <CheckIcon />}
+          <button key={label} type="button" data-choice={k + 1} aria-pressed={shown === k + 1} aria-label={saved === k + 1 ? `${label}, 지금 낸 의견` : undefined}
+            disabled={me === undefined || pending !== null || locked} onClick={() => pick((k + 1) as Choice)}>
+            {label}{saved === k + 1 && <CheckIcon />}
           </button>
         ))}
       </Choices>
-      <Stage data-pick={shown}>
-        <Main>
-          {sliding ? (
-            <>
-              {pending && <span data-sending>목소리를 보내고 있어요.</span>}
-              <div data-slide>
-                <SlideToConfirm label={`밀어서 ‘${CHOICES[sliding - 1]}’ 목소리 내기`} name={`${named(sliding)} 목소리 내기`} busy={pending !== null}
-                  onConfirm={() => speak(sliding)} onTap={() => setEasy(true)} />
-              </div>
-            </>
-          ) : locked ? (
-            <div data-fresh={fresh ? "" : undefined}>
-              <p data-strong data-done><CheckIcon />{named(saved)} 목소리를 냈어요</p>
-              {fresh && !me?.held && <p>결과에는 몇 분 뒤에 반영돼요.</p>}
-            </div>
-          ) : <p data-strong={saved ? "" : undefined}>{saved ? "바꿀 의견을 골라 주세요." : "하나를 고르고 밀어서 목소리를 내요."}</p>}
-        </Main>
+      <Stage data-pick={tone}>
+        {/* 고름, 보내는 중, 낸 뒤를 같은 밀기 하나가 이어서 그린다. 자리를 바꾸거나 새로 그리면 움직임이 끊긴다. */}
+        {sliding || locked ? (
+          <div data-in>
+            <SlideToConfirm key={slideKey} phase={pending ? "pending" : locked ? "done" : "idle"}
+              label={`밀어서 ‘${CHOICES[tone! - 1]}’ 목소리 내기`} name={`${named(tone!)} 목소리 내기`}
+              pendingLabel="보내고 있어요" doneLabel={`${named(tone!)} 목소리를 냈어요`}
+              doneExtra={said === "new" && !me?.held && <span data-tip><InfoTip label="결과 반영 안내">결과에는 몇 분 뒤에 반영돼요.</InfoTip></span>}
+              onConfirm={() => speak(tone!)} onTap={() => { setEasy(true); setError(""); }} />
+          </div>
+        ) : <Pill data-in key={saved ? "open" : "empty"}>{saved ? "바꿀 의견을 골라 주세요." : "하나를 고르고 밀어서 목소리를 내요."}</Pill>}
         <Below>
-          {/* 밀기 어려운 사람을 위한 길. 트랙을 눌러 본 뒤에 보이고, 자판으로는 트랙에서 바로 낼 수 있다. */}
-          {sliding && easy && !pending && <TextButton type="button" data-easy onClick={() => speak(sliding)}>밀기 어려우면 눌러서 내기</TextButton>}
+          {/* 왼쪽 칸에는 한 번에 하나만 둔다. 줄이 늘면 아래 화면이 밀린다. */}
+          {error ? <p role="alert">{error}</p>
+            /* 밀기 어려운 사람을 위한 길. 트랙을 눌러 본 뒤에 보이고, 자판으로는 트랙에서 바로 낼 수 있다. */
+            : sliding && easy && !pending ? <TextButton type="button" data-easy onClick={() => speak(sliding)}>밀기 어려우면 눌러서 내기</TextButton>
+            : locked && said === "new" && invite && me && !me.demographics ? <TextLink href="/me#demographics">나이대·성별도 입력하기</TextLink>
+            : <span />}
           {saved !== undefined && !pending && (
             <Swap ref={again} type="button" data-open={open ? "" : undefined} data-fresh={fresh ? "" : undefined} onClick={(event) => {
               /* 자판은 detail이 0이라 막지 않는다. */
               if (event.detail > 0 && event.timeStamp - toggledAt.current < 300) return;
               toggledAt.current = event.timeStamp;
-              if (!open) { setFresh(false); return setOpen(true); }
+              setError("");
+              if (!open) { setSaid(null); return setOpen(true); }
               forgetChoice();
               lock();
             }}>
@@ -229,13 +243,8 @@ export function Voice({ issue }: { issue: number }) {
       <p role="status">
         {pending ? "목소리를 보내고 있어요." : sliding ? `‘${CHOICES[sliding - 1]}’${sliding === 2 ? "를" : "을"} 골랐어요. 아래 단추를 밀거나 눌러서 목소리를 내요.` : locked && fresh ? `${named(saved)} 목소리를 냈어요` : ""}
       </p>
-      {saved && !pending && <HoldNotice />}
-      {invite && me && !me.demographics && <div aria-live="polite">
-        <Sub>나이대와 성별 통계에 내 의견도 더할까요?</Sub>
-        <TextLink href="/me#demographics">내 프로필에 입력하기</TextLink>{" "}
-        <TextButton type="button" onClick={() => setInvite(false)}>건너뛰기</TextButton>
-      </div>}
-      {error && <ErrorText role="alert">{error}</ErrorText>}
+      {/* 계정 상태라 낸 것과 상관없이 늘 같은 자리에 둔다. 보내는 동안 사라졌다 나타나면 화면이 밀린다. */}
+      <HoldNotice />
     </Speak>
   );
 }

@@ -21,8 +21,10 @@ const Filter = styled.div`
   [role=group] > span { ${subText} }
 `;
 const MapBox = styled.div`
-  margin-top:10px; padding:var(--space-2); background:var(--map-bg); border-radius:var(--radius-panel); min-height:320px;
-  svg { display:block; width:100%; height:auto; max-height:480px }
+  margin-top:10px; padding:var(--space-2); background:var(--map-bg); border-radius:var(--radius-panel);
+  /* 지도를 불러오기 전부터 전국 지도(map.json의 V, 1020×1690)의 비율로 자리를 잡아 둔다. 지역을 확대해도 이 자리 안에 그려 높이가 바뀌지 않는다. */
+  & > div { width:100%; aspect-ratio:1020/1690; max-height:480px }
+  svg { display:block; width:100%; height:100% }
   path { cursor:pointer }
   text { font-weight:700; fill:var(--ink); stroke:var(--surface); stroke-linejoin:round; paint-order:stroke; pointer-events:none; text-anchor:middle }
 `;
@@ -171,7 +173,7 @@ export function ResultMap({ results, data, filters, setFilters, selected, setSel
         {full && <TextButton type="button" onClick={() => change(keys[1], -1)}>{titles[keys[1]]} 조건 해제</TextButton>}
       </Pick>}
       {!full && <>
-        <MapBox>
+        <MapBox><div>
           {failed && <p>지도를 불러오지 못했어요. 새로고침해 주세요.</p>}
           {map && (
             <svg viewBox={region?.v ?? map.V} role="img" aria-label={grouped ? "시·도별 찬성 비율이에요. 아래 목록에서도 볼 수 있어요." : "지역별 의견 지도예요. 필터에서 지역을 고르면 같은 값을 목록으로 볼 수 있어요."}>
@@ -188,7 +190,7 @@ export function ResultMap({ results, data, filters, setFilters, selected, setSel
                 : map.S.map((s) => <text key={s.n} x={s.x} y={s.y} fontSize={size} strokeWidth={size * 0.2}>{s.n}</text>)}
             </svg>
           )}
-        </MapBox>
+        </div></MapBox>
         <Scale>{view.labels.map((label, k) => <div key={label}><i style={{ background: view.colors[k] }} />{label}</div>)}</Scale>
         {grouped ? <>
           <Help>시·도별 찬성 비율이에요. 지역을 누르면 두 조건의 결과가 나와요.</Help>

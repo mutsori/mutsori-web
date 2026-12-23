@@ -85,9 +85,10 @@ function Panel({ issues }: { issues: NavIssue[] }) {
       <Account>
         <Link href="/leaning">성향 진단하기</Link>
         {me ? <Link href="/me">내 프로필{me.diagnosis && <DiagnosisMark />}</Link> : <Link href={`/login?next=${encodeURIComponent(path)}`} rel="nofollow">로그인</Link>}
-        {me?.admin && <Link href="/admin">이슈 관리</Link>}
       </Account>
       <ThemePicker />
+      {/* 로그인 정보가 온 뒤에 나타나므로 맨 아래에 두어 다른 것을 밀지 않게 한다. */}
+      {me?.admin && <Account><Link href="/admin">이슈 관리</Link></Account>}
     </>
   );
 }

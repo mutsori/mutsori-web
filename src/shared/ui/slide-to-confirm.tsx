@@ -1,128 +1,122 @@
 "use client";
-import { useEffect, useRef, type PointerEvent } from "react";
+import { useLayoutEffect, useRef, type PointerEvent, type ReactNode } from "react";
 import styled from "styled-components";
-import { slideAt, slideEnd } from "@/shared/lib/slide";
+import { slideEnd } from "@/shared/lib/slide";
+import { slideMotion, type Phase } from "./slide-motion";
 
-/**
- * 밀어서 확인하는 단추. 잘못 눌러 보내는 일을 막고 싶은 한 가지 행동에 쓴다.
- * 모양과 움직임은 https://uiarc.dev/components/slide-to-confirm 의 공개 미리보기를 보고 잰 값을 참고해 새로 짰다. 유료 소스는 쓰지 않았다.
- * 실제 button이라 자판의 Enter와 Space로는 밀지 않고 바로 확인한다.
- * 밀기 어려운 사람이 있으므로 쓰는 곳은 onTap을 받아 눌러서 하는 방법을 따로 보여 줘야 한다.
- * 채움 색은 조상에서 --slide-color로 정한다.
- */
-const Track = styled.button`
-  --x:0px; --p:0;
-  position:relative; display:flex; align-items:center; justify-content:center; width:100%; min-height:56px; margin-left:auto;
-  padding:5px var(--space-4) 5px 58px; border:1px solid var(--line); border-radius:var(--radius-pill); background:var(--soft);
-  font-size:var(--text-md); font-weight:500; line-height:1.25; text-align:center;
-  /* 세로 스크롤은 브라우저에 맡기고 가로로 미는 것만 받는다. */
-  touch-action:pan-y; user-select:none; -webkit-user-select:none; cursor:grab;
-  [data-label] { opacity:calc(1 - var(--p) * 1.4) }
-  [data-fill] { position:absolute; inset:4px auto 4px 4px; width:calc(var(--x) + 46px); border-radius:inherit; background:var(--slide-color, var(--ink)) }
-  [data-knob] {
-    position:absolute; left:4px; top:calc(50% - 23px); display:flex; align-items:center; justify-content:center; width:46px; height:46px;
-    border:1px solid var(--field); border-radius:50%; background:var(--surface); color:var(--ink); box-shadow:0 1px 4px rgb(0 0 0 / 18%);
-    transform:translateX(var(--x));
-  }
-  &[data-drag] { cursor:grabbing }
-  &[data-drag] [data-knob] { scale:1.05 }
-  &[aria-busy=true] { width:56px; padding:0; cursor:default }
-  &[aria-busy=true] [data-label], &[aria-busy=true] [data-fill] { display:none }
-  &[aria-busy=true] [data-knob] { transform:none }
-  [data-spin] { animation:slide-spin .8s linear infinite }
-  @keyframes slide-spin { to { rotate:1turn } }
-  @media (prefers-reduced-motion:no-preference) {
-    transition:width .3s cubic-bezier(.3,.9,.3,1);
-    &:not([data-drag]) [data-knob] { transition:transform .3s cubic-bezier(.3,1.4,.5,1), scale .15s }
-    &:not([data-drag]) [data-fill] { transition:width .3s cubic-bezier(.3,1.4,.5,1) }
-  }
-  /* 움직임을 줄이면 접지 않고 채운 채로 기다린다. */
-  @media (prefers-reduced-motion:reduce) {
-    &[aria-busy=true] { width:100% }
-    &[aria-busy=true] [data-fill] { display:block; width:calc(100% - 8px) }
-    &[aria-busy=true] [data-knob] { left:auto; right:4px }
-  }
+const Box = styled.div`
+  position:relative; width:100%; height:56px; isolation:isolate;
+  font-size:min(var(--text-md), 21px); font-weight:500; line-height:1.12;
+  color:var(--ink); user-select:none; -webkit-user-select:none;
+  > div, > button, > span { position:absolute; inset:0; width:100%; height:100% }
+  > div { overflow:clip; overflow-clip-margin:20px; pointer-events:none }
+  > div > svg { display:block; overflow:visible }
+  > span { display:flex; align-items:center; justify-content:center; text-align:center;
+    padding:0 12px 0 58px; text-wrap:balance; pointer-events:none }
+  [data-covered] { color:var(--slide-on,var(--surface)) }
+  [data-sending], [data-sent] { padding:0 66px 0 0; justify-content:flex-end; gap:4px }
+  [data-sent] > span { min-width:0 }
+  [data-sent] > :last-child:not(:first-child) { flex:none; pointer-events:auto }
+  [data-disc] { filter:drop-shadow(0 1px 2px rgb(0 0 0 / 18%)) }
+  > button { touch-action:pan-y; border:0; padding:0; background:transparent; border-radius:28px; cursor:grab }
+  > button[aria-busy=true]:focus-visible { outline:none }
+  > button[aria-busy=true]:focus-visible::after { content:""; position:absolute; inset:0 0 0 auto; width:56px; border-radius:50%; outline:2px solid var(--ink); outline-offset:3px }
+  > button:active { cursor:grabbing }
+  > button[aria-busy=true] { cursor:default }
 `;
 
-const icon = { width: 20, height: 20, viewBox: "0 0 20 20", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
-
-export function SlideToConfirm({ label, name, busy = false, onConfirm, onTap }: {
-  /** 트랙에 보이는 글. */
+type Props = {
   label: string;
-  /** 보조 기술이 읽는 단추 이름. */
   name: string;
-  /** 확인한 일을 처리하는 동안 true. false로 돌아오면 손잡이도 처음으로 돌아가 다시 밀 수 있다. */
+  phase?: Phase;
+  /** 기존 호출부 호환용 */
   busy?: boolean;
+  pendingLabel?: string;
+  doneLabel?: string;
+  doneExtra?: ReactNode;
+  animateDone?: boolean;
   onConfirm: () => void;
-  /** 밀지 않고 누르기만 했을 때. */
   onTap?: () => void;
-}) {
-  const track = useRef<HTMLButtonElement>(null);
+};
+
+export function SlideToConfirm({ label, name, busy, phase = busy ? "pending" : "idle",
+  pendingLabel = "보내고 있어요", doneLabel = "보냈어요", doneExtra, animateDone = true, onConfirm, onTap }: Props) {
+  const root = useRef<HTMLDivElement>(null);
+  const motion = useRef<ReturnType<typeof slideMotion> | null>(null);
+  const initial = useRef(phase);
   const drag = useRef<{ id: number; from: number; travel: number; far: number } | null>(null);
-  const done = useRef(false);
-  /* 끄는 동안 매번 다시 그리지 않도록 자리는 CSS 변수로만 옮긴다. */
-  const move = (x: number, travel: number) => {
-    track.current?.style.setProperty("--x", `${x}px`);
-    track.current?.style.setProperty("--p", travel > 0 ? String(x / travel) : "0");
-  };
-  const travel = () => (track.current?.clientWidth ?? 0) - 54;
-  /** 손잡이를 살짝 튀겨 미는 것임을 알린다. */
-  const nudge = () => {
-    if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
-    track.current?.querySelector("[data-knob]")?.animate([{ translate: "0" }, { translate: "14px" }, { translate: "0" }], { duration: 420, easing: "ease-out" });
-  };
-  const confirm = () => {
-    if (done.current || busy) return;
-    done.current = true;
-    move(travel(), travel());
+  const locked = useRef(false);
+  useLayoutEffect(() => {
+    const controller = slideMotion(root.current!, initial.current);
+    motion.current = controller;
+    return () => controller.dispose();
+  }, []);
+  useLayoutEffect(() => {
+    locked.current = phase !== "idle";
+    drag.current = null;
+    motion.current?.change(phase, phase !== "done" || animateDone);
+  }, [phase]); // animateDone은 완료로 넘어가는 순간에만 읽는다.
+
+  function confirm() {
+    if (locked.current || phase !== "idle") return;
+    locked.current = true;
+    drag.current = null;
+    motion.current?.move(0, false);
+    motion.current?.change("pending");
     try { navigator.vibrate?.(10); } catch { /* 진동이 없어도 된다 */ }
     onConfirm();
-  };
-  useEffect(() => {
-    const timer = setTimeout(nudge, 400);
-    return () => clearTimeout(timer);
-  }, []);
-  useEffect(() => {
-    if (busy) return;
-    done.current = false;
-    move(0, 0);
-  }, [busy]);
-  const end = (event: PointerEvent<HTMLButtonElement>, cancelled: boolean) => {
+  }
+  function end(event: PointerEvent<HTMLButtonElement>, cancelled: boolean) {
     const d = drag.current;
     if (!d || d.id !== event.pointerId) return;
     drag.current = null;
-    delete event.currentTarget.dataset.drag;
-    const result = cancelled ? "back" : slideEnd(event.clientX - d.from, d.far, d.travel);
+    const moved = event.clientX - d.from;
+    const result = cancelled ? "back" : slideEnd(moved, Math.max(d.far, Math.abs(moved)), d.travel);
     if (result === "confirm") return confirm();
-    move(0, 0);
-    if (result === "tap") { nudge(); onTap?.(); }
-  };
+    motion.current?.move(0, false);
+    if (result === "tap") onTap?.();
+  }
   return (
-    <Track ref={track} type="button" aria-label={name} aria-busy={busy}
-      onPointerDown={(event) => {
-        if (busy || done.current || !event.isPrimary || event.button !== 0) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
-        event.currentTarget.dataset.drag = "";
-        drag.current = { id: event.pointerId, from: event.clientX, travel: travel(), far: 0 };
-      }}
-      onPointerMove={(event) => {
-        const d = drag.current;
-        if (!d || d.id !== event.pointerId) return;
-        const moved = event.clientX - d.from;
-        d.far = Math.max(d.far, Math.abs(moved));
-        move(slideAt(moved, d.travel), d.travel);
-      }}
-      onPointerUp={(event) => end(event, false)}
-      onPointerCancel={(event) => end(event, true)}
-      /* 포인터로 누른 것은 위에서 다루고, 여기서는 detail이 0인 자판 입력만 받는다. */
-      onClick={(event) => { if (event.detail === 0) confirm(); }}>
-      <span data-label>{label}</span>
-      <span data-fill />
-      <span data-knob>
-        {busy
-          ? <svg {...icon} data-spin=""><path d="M10 3a7 7 0 1 1-7 7" /></svg>
-          : <svg {...icon}><path d="m8 5 5 5-5 5" /></svg>}
+    <Box ref={root}>
+      <div aria-hidden="true"><svg width="100%" height="56">
+        <g transform="translate(28 28)">
+          <path data-track="" fill="var(--soft)" stroke="var(--line)" />
+        </g>
+        <path data-fill="" fill="var(--slide-color,var(--ink))" />
+      </svg></div>
+      <span data-label="" aria-hidden="true" style={{ opacity: initial.current === "idle" ? 1 : 0 }}>{label}</span>
+      <span data-covered="" aria-hidden="true" style={{ opacity: 0 }}>{label}</span>
+      <span data-sending="" aria-hidden="true" style={{ opacity: 0 }}>{pendingLabel}</span>
+      <span data-sent="" aria-hidden={phase !== "done"} style={{ opacity: initial.current === "done" ? 1 : 0 }}>
+        <span>{doneLabel}</span>{phase === "done" && doneExtra}
       </span>
-    </Track>
+      <div aria-hidden="true"><svg width="100%" height="56">
+        <g transform="translate(28 28)">
+          <g data-knob="" fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <ellipse data-disc="" stroke="var(--field)" strokeWidth="1" />
+            <polyline data-arrow="" />
+            <path data-spin="" d="M-7 0 A7 7 0 0 1 7 0" style={{ opacity: 0 }} />
+          </g>
+        </g>
+      </svg></div>
+      {phase !== "done" && <button type="button" aria-label={name} aria-busy={phase === "pending"}
+        onPointerDown={event => {
+          if (locked.current || drag.current || !event.isPrimary || event.button !== 0) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          drag.current = { id: event.pointerId, from: event.clientX, travel: event.currentTarget.clientWidth - 56, far: 0 };
+          motion.current?.move(0, true);
+        }}
+        onPointerMove={event => {
+          const d = drag.current;
+          if (!d || d.id !== event.pointerId) return;
+          const moved = event.clientX - d.from;
+          d.far = Math.max(d.far, Math.abs(moved));
+          motion.current?.move(moved, true);
+        }}
+        onPointerUp={event => end(event, false)}
+        onPointerCancel={event => end(event, true)}
+        onLostPointerCapture={event => end(event, true)}
+        onClick={event => { if (event.detail === 0) confirm(); }} />}
+    </Box>
   );
 }

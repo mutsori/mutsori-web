@@ -5,6 +5,7 @@ export {
 export { Box, Narrow, Prose, Stack, Sub, subText, Wide } from "./layout";
 export { LineChart, type LineChartPoint, type LineChartSeries } from "./line-chart";
 export { Select } from "./select";
+export { InfoTip } from "./info-tip";
 export { SlideToConfirm } from "./slide-to-confirm";
 export { ThemePicker } from "./theme";
 export { media } from "./tokens";

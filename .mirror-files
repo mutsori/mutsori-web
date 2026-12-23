@@ -134,9 +134,11 @@ src/shared/lib/slide.ts
 src/shared/ui/combobox.tsx
 src/shared/ui/controls.tsx
 src/shared/ui/index.ts
+src/shared/ui/info-tip.tsx
 src/shared/ui/layout.tsx
 src/shared/ui/line-chart.tsx
 src/shared/ui/select.tsx
+src/shared/ui/slide-motion.ts
 src/shared/ui/slide-to-confirm.tsx
 src/shared/ui/theme.tsx
 src/shared/ui/tokens.ts
