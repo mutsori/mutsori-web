@@ -3,7 +3,7 @@ import type { Choice } from "@/entities/issue";
 /**
  * 로그인이나 동네 고르기를 하러 떠나기 전에 누른 선택을 잠시 둔다.
  * 이 탭의 sessionStorage에만 두고 주소, 쿠키, 통계, 서버로는 보내지 않는다.
- * 돌아오면 한 번 물어보고 저장하며, 물어보지 않고 저장하지는 않는다.
+ * 돌아오면 고른 채로 되살리기만 하고, 다시 밀기 전에는 저장하지 않는다.
  */
 const KEY = "mutsori-pending-voice";
 export const PENDING_LIFE = 30 * 60 * 1000;

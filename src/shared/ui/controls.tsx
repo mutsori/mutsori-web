@@ -41,7 +41,7 @@ export const TextButton = styled.button`${textLinkStyle}`;
 
 /** 고른 것을 색에만 기대지 않고 알리는 표시. 크기는 쓰는 곳에서 정하고, 정하지 않으면 글자 크기를 따른다. */
 export function CheckIcon() {
-  return <svg width="1em" height="1em" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 10.5 4 4 8-9" /></svg>;
+  return <svg width="1em" height="1em" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 10.5 4 4 8-9" pathLength="1" /></svg>;
 }
 
 /** 글자 없이 아이콘만 있는 버튼. aria-label을 꼭 붙인다. */
