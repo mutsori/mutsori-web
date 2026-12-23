@@ -69,7 +69,7 @@ export function IssueView({ issue, results, trend, related, home = false }: { is
     <Body data-map={share ? "" : undefined}>
       <Overview data-full data-overview>
         {related.length > 0 && <Crumb aria-label="위치"><Link href="/issues">모든 이슈</Link><Link href={`/topics/${issue.topic}`}>{TOPICS[issue.topic]}</Link></Crumb>}
-        <IssueQuestion as={home ? "h2" : "h1"}>{home ? <Link href={path}>{issue.question}</Link> : issue.question}</IssueQuestion>
+        <IssueQuestion>{home ? <Link href={path}>{issue.question}</Link> : issue.question}</IssueQuestion>
         {!home && intro && <Intro>{intro}</Intro>}
         {hasGuide(issue) ? (
           <GuideLink href={`${path}/guide`}>

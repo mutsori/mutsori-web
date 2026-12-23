@@ -137,6 +137,7 @@ src/shared/ui/layout.tsx
 src/shared/ui/line-chart.tsx
 src/shared/ui/select.tsx
 src/shared/ui/theme.tsx
+src/shared/ui/toast.tsx
 src/shared/ui/tokens.ts
 src/widgets/issue-view/groups.tsx
 src/widgets/issue-view/index.ts
