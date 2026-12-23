@@ -36,7 +36,7 @@ const Row = styled.div`
 type Place = "leaning" | "logout" | "leave";
 
 export function Account() {
-  const { me, refresh } = useMe();
+  const { me, refresh, failed } = useMe();
   const [consent, setConsent] = useState(false);
   const [sure, setSure] = useState(false);
   /** 오류는 누른 단추 옆에 보여 준다. 화면이 길어 위쪽에 두면 보이지 않는다. */
@@ -56,7 +56,9 @@ export function Account() {
     setBusy(false);
   }
   const problem = (at: Place) => error?.at === at && <ErrorText role="alert">{error.text}</ErrorText>;
-  if (me === undefined) return <p>불러오고 있어요.</p>;
+  if (me === undefined) return failed
+    ? <><p role="alert">내 정보를 불러오지 못했어요.</p><Button type="button" style={{ marginTop: 12 }} onClick={refresh}>다시 시도하기</Button></>
+    : <p>불러오고 있어요.</p>;
   if (!me) return <><h1>내 프로필</h1><p>로그인하면 거주지와 성향, 내가 낸 목소리를 볼 수 있어요.</p><ButtonLink data-variant="solid" href="/login?next=/me">로그인하기</ButtonLink></>;
   const agreed = consent || me.self !== null || me.diagnosis !== null;
   return (

@@ -29,7 +29,7 @@ it("가상 로그인부터 동네, 목소리, 성향 진단, 탈퇴까지 이어
   expect((await residence(post({ district: "없는 곳", truthful: true, adult: true, consent: true }))).status).toBe(400);
   expect((await residence(post({ district: DISTRICTS[0].code, truthful: true, adult: true, consent: true }))).status).toBe(200);
 
-  expect(await (await voice(post({ issue: 1, choice: 1, baseRevision: 0 }))).json()).toEqual({ ok: true, revision: 1 });
+  expect(await (await voice(post({ issue: 1, choice: 1, baseRevision: 0 }))).json()).toEqual({ ok: true, revision: 1, held: false });
   const stale = await voice(post({ issue: 1, choice: 2, baseRevision: 0 }));
   expect([stale.status, (await stale.json()).code]).toEqual([409, "revision"]);
   expect((await voice(post({ issue: 1, choice: 2, baseRevision: 1 }))).status).toBe(200);
@@ -59,7 +59,7 @@ it("가상 결과는 다시 읽어도 같고 비율의 합이 100이다", async 
     expect(await getResults(issue)).toBe(results);
     if (!results.share) { expect(results.n).toBeNull(); continue; }
     expect(results.share.yes + results.share.no + results.share.unsure).toBe(100);
-    expect(results.n! % 10).toBe(0);
+    expect(Number.isInteger(results.n)).toBe(true);
     const trend = await getTrend(issue.id, results);
     expect(trend.at(-1)?.share).toEqual(results.share);
     expect(trend.every((point) => point.share.yes + point.share.no + point.share.unsure === 100)).toBe(true);

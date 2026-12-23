@@ -42,7 +42,7 @@ export function IssueCard({ issue, mine }: { issue: IssueSummary; mine?: number 
   const { share } = issue;
   return (
     <Card href={`/issues/${issue.slug}`}>
-      <span data-meta>{TOPICS[issue.topic]}{issue.is_example && " 예시"}{share && `, ${issue.n?.toLocaleString("ko-KR")}명 이상 참여`}</span>
+      <span data-meta>{TOPICS[issue.topic]}{issue.is_example && " 예시"}{share && `, ${issue.n?.toLocaleString("ko-KR")}명 참여`}</span>
       <strong>{issue.question}</strong>
       {share && <ShareBar share={share} thin />}
       <span data-result>

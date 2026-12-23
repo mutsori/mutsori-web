@@ -9,7 +9,6 @@ import { configureServerStyles, stylisPluginRSC } from "styled-components";
 import { Analytics } from "./analytics";
 import { Registry } from "./registry";
 import { DemoBar, Footer, PageColumn, Shell, Skip } from "./shell";
-import { MeProvider } from "@/entities/me";
 import { MobileHeader, Sidebar, type NavIssue } from "@/widgets/navigation";
 import { DISCLAIMER, FEED, GA_ID, IS_DEMO, SEARCHABLE, SITE_NAME, SITE_URL } from "@/shared/config";
 import { issueTitles } from "@/shared/api/index.server";
@@ -69,21 +68,19 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: appearance }} />
         <Registry>
           <Skip href="#main">본문으로 건너뛰기</Skip>
-          <MeProvider>
-            {IS_DEMO && <DemoBar>시험판의 성향과 의견 수치는 가상이에요.</DemoBar>}
-            <MobileHeader issues={issues} />
-            <Shell data-banner={IS_DEMO || undefined}>
-              <Sidebar issues={issues} />
-              <PageColumn>
-                <main id="main">{children}</main>
-                <Footer>
-                  <p>{DISCLAIMER}</p>
-                  <Link href="/about">뭇소리 소개</Link>
-                  <Link href="/privacy">개인정보 처리 안내</Link>
-                </Footer>
-              </PageColumn>
-            </Shell>
-          </MeProvider>
+          {IS_DEMO && <DemoBar>시험판의 성향과 의견 수치는 가상이에요.</DemoBar>}
+          <MobileHeader issues={issues} />
+          <Shell data-banner={IS_DEMO || undefined}>
+            <Sidebar issues={issues} />
+            <PageColumn>
+              <main id="main">{children}</main>
+              <Footer>
+                <p>{DISCLAIMER}</p>
+                <Link href="/about">뭇소리 소개</Link>
+                <Link href="/privacy">개인정보 처리 안내</Link>
+              </Footer>
+            </PageColumn>
+          </Shell>
         </Registry>
         {GA_ID && <Analytics id={GA_ID} />}
       </body>

@@ -7,7 +7,7 @@ const longText = css`
   max-width:46rem; line-height:1.75; white-space:pre-line;
 `;
 
-/** 이슈의 질문. 홈에서는 as="h2"로 쓴다. */
+/** 이슈의 질문. 홈에서도 그 화면의 h1이다. */
 export const IssueQuestion = styled.h1`
   font-size:var(--text-question); line-height:1.35; text-wrap:balance; letter-spacing:-.03em;
   a { text-decoration:none }

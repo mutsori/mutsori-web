@@ -8,7 +8,7 @@ import { useMe } from "@/entities/me";
 import { send, type Survey } from "@/shared/api";
 import { TOPICS } from "@/shared/config";
 import { strayTap } from "./tap-guard";
-import { Box, Button, ButtonLink, Checkbox, ErrorText, Stack, Sub, TextButton } from "@/shared/ui";
+import { Box, Button, ButtonLink, Checkbox, CheckIcon, ErrorText, Stack, Sub, TextButton } from "@/shared/ui";
 
 const FieldNames = styled.ul`
   display:flex; flex-wrap:wrap; gap:6px var(--space-4); padding:0; list-style:none; color:var(--sub);
@@ -18,6 +18,16 @@ const Progress = styled.progress`
   &::-webkit-progress-bar { background:var(--line) }
   &::-webkit-progress-value { background:var(--ink) }
   &::-moz-progress-bar { background:var(--ink) }
+  @media (prefers-reduced-motion:no-preference) {
+    &::-webkit-progress-value { transition:inline-size .2s ease-out }
+  }
+`;
+/** 문항마다 새로 그려서 앞 문항의 눌림 표시가 같은 자리 단추에 남지 않게 한다. */
+const Card = styled.div`
+  @media (prefers-reduced-motion:no-preference) {
+    animation:leaning-in .15s ease-out;
+    @keyframes leaning-in { from { opacity:0 } }
+  }
 `;
 const Question = styled.h1`
   min-height:72px; margin-top:var(--space-2); font-size:var(--text-survey);
@@ -25,10 +35,14 @@ const Question = styled.h1`
 const Options = styled.div`
   display:flex; flex-direction:column; gap:var(--space-2); margin-top:var(--space-5);
   button {
+    display:flex; align-items:center; justify-content:space-between; gap:var(--space-3);
     min-height:54px; padding:0 var(--space-5); text-align:left;
     border:1px solid var(--field); border-radius:var(--radius-control); background:var(--surface); font-size:var(--text-answer);
   }
-  button[aria-pressed=true] { border-color:var(--ink); background:var(--soft) }
+  /* 체크 자리는 늘 차지하게 두어 골라도 글자가 움직이지 않는다. */
+  svg { flex:none; width:20px; height:20px; visibility:hidden }
+  button[aria-pressed=true] { border-color:var(--selected); background:var(--selected); color:var(--on-selected) }
+  button[aria-pressed=true] svg { visibility:visible }
 `;
 const Result = styled.h1`
   font-size:var(--text-score);
@@ -40,6 +54,8 @@ const BadgeTitle = styled.h2`
 
 type Draft = { step: number; answers: Answer[] };
 const START: Draft = { step: -1, answers: [] };
+/** 고른 답을 눈으로 확인할 시간. 움직임을 줄인 설정에서도 그대로 둔다. */
+const SHOW_MS = 400;
 /** 로그인하러 다녀와도 답이 남도록 이 탭에만 잠시 둔다. 문항이 바뀌면 옛 답은 쓰지 않는다. */
 const key = (version: number) => `mutsori-leaning-${version}`;
 const store = (version: number, draft: Draft | null) => {
@@ -50,12 +66,22 @@ export function LeaningSurvey({ version, questions }: Survey) {
   const [{ step, answers }, setDraft] = useState(START);
   const heading = useRef<HTMLHeadingElement>(null);
   const changedAt = useRef(0);
+  /* 예약된 넘김이 그사이 바뀐 답을 옛 값으로 덮지 않도록 가장 최근 답을 따로 든다. */
+  const latest = useRef(START);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
-    try { const saved = sessionStorage.getItem(key(version)); if (saved) setDraft(JSON.parse(saved)); } catch { /* 저장된 답이 없으면 처음부터 */ }
+    try { const saved = sessionStorage.getItem(key(version)); if (saved) { latest.current = JSON.parse(saved); setDraft(latest.current); } } catch { /* 저장된 답이 없으면 처음부터 */ }
+    return () => clearTimeout(timer.current);
   }, [version]);
-  const update = (next: Draft) => {
+  const save = (next: Draft) => {
+    latest.current = next;
     setDraft(next);
     store(version, next);
+  };
+  const update = (next: Draft) => {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    save(next);
     requestAnimationFrame(() => { heading.current?.focus(); window.scrollTo(0, 0); });
   };
 
@@ -76,17 +102,27 @@ export function LeaningSurvey({ version, questions }: Survey) {
       <>
         <Progress value={step} max={questions.length} aria-label="진행 정도" />
         <p style={{ marginTop: 12 }}><b>{TOPICS[question.field]}</b> {step + 1} / {questions.length}</p>
-        <Question ref={heading} tabIndex={-1}>{question.text}</Question>
-        <Options>
-          {ANSWERS.map(({ label, value }) => (
-            <button key={label} type="button" aria-pressed={step < answers.length && answers[step] === value}
-              onClick={(event) => {
-                if (strayTap(changedAt.current, event.timeStamp, event.detail)) return;
-                changedAt.current = event.timeStamp;
-                const next = [...answers]; next[step] = value; update({ step: step + 1, answers: next });
-              }}>{label}</button>
-          ))}
-        </Options>
+        <Card key={step}>
+          <Question ref={heading} tabIndex={-1}>{question.text}</Question>
+          <Options>
+            {ANSWERS.map(({ label, value }) => (
+              <button key={label} type="button" aria-pressed={step < answers.length && answers[step] === value}
+                onClick={(event) => {
+                  if (strayTap(changedAt.current, event.timeStamp, event.detail)) return;
+                  const now = latest.current;
+                  /* 기다리는 동안 같은 답을 또 눌러도 한 문항만 넘어간다. */
+                  if (timer.current && now.answers[now.step] === value) return;
+                  clearTimeout(timer.current);
+                  const next = [...now.answers]; next[now.step] = value;
+                  save({ step: now.step, answers: next });
+                  timer.current = setTimeout(() => {
+                    changedAt.current = performance.now();
+                    update({ step: now.step + 1, answers: next });
+                  }, SHOW_MS);
+                }}>{label}<CheckIcon /></button>
+            ))}
+          </Options>
+        </Card>
         <TextButton type="button" style={{ marginTop: 12 }} onClick={() => update({ step: step - 1, answers })}>이전으로</TextButton>
       </>
     );

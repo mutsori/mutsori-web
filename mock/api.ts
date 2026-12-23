@@ -66,11 +66,11 @@ export function voice(request: Request) {
   return change(request, true, (account, { issue, choice, baseRevision }) => {
     if (typeof issue !== "number" || !findIssue(issue) || (choice !== 1 && choice !== 2 && choice !== 3)) return fail(400, STALE);
     const revision = account.revisions[issue] ?? 0;
-    if (account.voices[issue] === choice) return ok({ revision });
+    if (account.voices[issue] === choice) return ok({ revision, held: false });
     if (baseRevision !== revision) return fail(409, "다른 화면에서 의견이 바뀌었어요. 다시 골라 주세요.", "revision");
     account.voices[issue] = choice;
     account.revisions[issue] = revision + 1;
-    return ok({ revision: revision + 1 });
+    return ok({ revision: revision + 1, held: false });
   });
 }
 

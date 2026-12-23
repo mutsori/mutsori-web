@@ -116,6 +116,7 @@ src/entities/leaning/index.ts
 src/entities/leaning/model.ts
 src/entities/me/hold-notice.tsx
 src/entities/me/index.ts
+src/entities/me/load.ts
 src/entities/me/me.tsx
 src/features/voice/index.ts
 src/features/voice/pending.ts
@@ -130,12 +131,16 @@ src/shared/lib/age.ts
 src/shared/lib/og-text.ts
 src/shared/lib/og.tsx
 src/shared/lib/safe-next.ts
+src/shared/lib/slide.ts
 src/shared/ui/combobox.tsx
 src/shared/ui/controls.tsx
 src/shared/ui/index.ts
+src/shared/ui/info-tip.tsx
 src/shared/ui/layout.tsx
 src/shared/ui/line-chart.tsx
 src/shared/ui/select.tsx
+src/shared/ui/slide-motion.ts
+src/shared/ui/slide-to-confirm.tsx
 src/shared/ui/theme.tsx
 src/shared/ui/tokens.ts
 src/widgets/issue-view/groups.tsx
@@ -151,6 +156,7 @@ tests/issue-guide.test.ts
 tests/line-chart.test.ts
 tests/mock.test.ts
 tests/pending-voice.test.ts
+tests/slide.test.ts
 tests/theme.test.ts
 tsconfig.json
 vitest.config.ts

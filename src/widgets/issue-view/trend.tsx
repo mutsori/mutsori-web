@@ -97,7 +97,7 @@ function Trend({ points }: { points: TrendPoint[] }) {
         const [year, month, date] = day.split("-").map(Number);
         return {
           at: Date.UTC(year, month - 1, date), label: `${year}년 ${month}월 ${date}일`, axisLabel: `${month}/${date}`,
-          note: `${n.toLocaleString("ko-KR")}명 이상 참여`, values: [share.yes, share.no, share.unsure],
+          note: `${n.toLocaleString("ko-KR")}명 참여`, values: [share.yes, share.no, share.unsure],
         };
       })}
     />

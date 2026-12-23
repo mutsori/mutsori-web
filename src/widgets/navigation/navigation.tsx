@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import styled from "styled-components";
 import { DiagnosisMark } from "@/entities/leaning";
 import { useMe } from "@/entities/me";
@@ -26,7 +26,8 @@ const PanelBox = styled.div`
   display:flex; flex-direction:column; gap:18px;
   & > * { flex-shrink:0 }
   nav { display:flex; flex-direction:column; gap:var(--space-4) }
-  h2 { margin-bottom:var(--space-1); font-size:var(--text-sm); font-weight:500; color:var(--sub) }
+  /* 주제 이름은 본문의 h1보다 앞에 나오므로 제목으로 두지 않는다. */
+  [data-topic] { margin-bottom:var(--space-1); font-size:var(--text-sm); font-weight:500; line-height:1.4; color:var(--sub) }
   ul { list-style:none; padding:0 }
   ${media.desktop} {
     ${Side} & { position:sticky; top:0; max-height:calc(100dvh - var(--banner-height, 0px)); overflow-y:auto; padding:var(--space-5) var(--space-4) var(--space-8); scroll-padding:var(--space-2) }
@@ -54,6 +55,8 @@ function Panel({ issues }: { issues: NavIssue[] }) {
   const [term, setTerm] = useState("");
   const path = usePathname();
   const { me } = useMe();
+  /* 사이드바와 서랍이 함께 그려지므로 주제 이름의 id가 겹치지 않게 한다. */
+  const id = useId();
   const found = issues.filter((i) => `${i.short_title} ${i.question}`.includes(term.trim()));
   return (
     <>
@@ -63,8 +66,8 @@ function Panel({ issues }: { issues: NavIssue[] }) {
           const items = found.filter((i) => i.topic === topic);
           return items.length > 0 && (
             <div key={topic}>
-              <h2>{TOPICS[topic]}</h2>
-              <ul>
+              <p data-topic id={`${id}${topic}`}>{TOPICS[topic]}</p>
+              <ul aria-labelledby={`${id}${topic}`}>
                 {items.map((i) => (
                   <li key={i.id}>
                     <IssueLink href={`/issues/${i.slug}`} aria-current={path === `/issues/${i.slug}` ? "page" : undefined}>
@@ -82,9 +85,10 @@ function Panel({ issues }: { issues: NavIssue[] }) {
       <Account>
         <Link href="/leaning">성향 진단하기</Link>
         {me ? <Link href="/me">내 프로필{me.diagnosis && <DiagnosisMark />}</Link> : <Link href={`/login?next=${encodeURIComponent(path)}`} rel="nofollow">로그인</Link>}
-        {me?.admin && <Link href="/admin">이슈 관리</Link>}
       </Account>
       <ThemePicker />
+      {/* 로그인 정보가 온 뒤에 나타나므로 맨 아래에 두어 다른 것을 밀지 않게 한다. */}
+      {me?.admin && <Account><Link href="/admin">이슈 관리</Link></Account>}
     </>
   );
 }
