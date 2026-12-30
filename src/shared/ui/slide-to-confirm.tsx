@@ -1,5 +1,5 @@
 "use client";
-import { useLayoutEffect, useRef, type PointerEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type PointerEvent } from "react";
 import styled from "styled-components";
 import { slideEnd } from "@/shared/lib/slide";
 import { slideMotion, type Phase } from "./slide-motion";
@@ -33,14 +33,13 @@ type Props = {
   busy?: boolean;
   pendingLabel?: string;
   doneLabel?: string;
-  doneExtra?: ReactNode;
   animateDone?: boolean;
   onConfirm: () => void;
   onTap?: () => void;
 };
 
 export function SlideToConfirm({ label, name, busy, phase = busy ? "pending" : "idle",
-  pendingLabel = "보내고 있어요", doneLabel = "보냈어요", doneExtra, animateDone = true, onConfirm, onTap }: Props) {
+  pendingLabel = "보내고 있어요", doneLabel = "보냈어요", animateDone = true, onConfirm, onTap }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const motion = useRef<ReturnType<typeof slideMotion> | null>(null);
   const initial = useRef(phase);
@@ -88,7 +87,7 @@ export function SlideToConfirm({ label, name, busy, phase = busy ? "pending" : "
       <span data-covered="" aria-hidden="true" style={{ opacity: 0 }}>{label}</span>
       <span data-sending="" aria-hidden="true" style={{ opacity: 0 }}>{pendingLabel}</span>
       <span data-sent="" aria-hidden={phase !== "done"} style={{ opacity: initial.current === "done" ? 1 : 0 }}>
-        <span>{doneLabel}</span>{phase === "done" && doneExtra}
+        <span>{doneLabel}</span>
       </span>
       <div aria-hidden="true"><svg width="100%" height="56">
         <g transform="translate(28 28)">

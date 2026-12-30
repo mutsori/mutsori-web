@@ -1,0 +1,204 @@
+import { WebGLRenderer } from "three";
+import type { GraphNode } from "@/entities/board";
+import { frameBudget } from "./quality";
+import { bindControls } from "./controls";
+import { initialPitch, initialYaw, universe } from "./universe";
+
+export type Mode = "galaxy" | "tags";
+export type Engine = {
+  setData(nodes: GraphNode[], colored: string[]): void;
+  setMode(mode: Mode): void;
+  setActive(id: string | null): void;
+  setLocked(locked: boolean): void;
+  zoomBy(step: number): void;
+  reset(): void;
+  destroy(): void;
+};
+type Callbacks = { onActive(id: string): void; onOpen(id: string): void; unavailable(value: boolean): void; ready(): void };
+
+const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(x, hi));
+const smooth = (x: number) => x * x * (3 - 2 * x);
+
+export function createGalaxy(canvas: HTMLCanvasElement, overlay: HTMLElement, callbacks: Callbacks): Engine | null {
+  const context = canvas.getContext("webgl2", { antialias: false, alpha: false });
+  if (!context) {
+    callbacks.unavailable(true);
+    return null;
+  }
+  const renderer = new WebGLRenderer({ canvas, context });
+  const space = universe(canvas, overlay, renderer);
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const events = new AbortController(), { signal } = events;
+  let nodes: GraphNode[] = [], colored: string[] = [], active: string | null = null;
+  let anchor: string | null = null;
+  let locked = false, over = false, aiming = false, drag = false, visible = false, lost = false;
+  let mode: Mode = "galaxy", yaw = initialYaw, pitch = initialPitch, velocity = 0;
+  let desiredZoom = 1, zoom = 0.73, focus = 0, desiredFocus = 0;
+  let tags = 0, change = 1, time = 0, last = 0, raf = 0;
+  const budget = frameBudget();
+  let shown = false;
+  function request() {
+    if (!raf && visible && !lost && !document.hidden && !signal.aborted) raf = requestAnimationFrame(draw);
+  }
+  function visibility() {
+    cancelAnimationFrame(raf);
+    raf = last = 0;
+    budget.reset();
+    request();
+  }
+  function draw(now: number) {
+    raf = 0;
+    const still = motion.matches;
+    const paused = drag || aiming || canvas.matches(":focus-visible");
+    const moving = change < 1 || tags !== Number(mode === "tags") || zoom !== desiredZoom || focus !== desiredFocus || drag || velocity;
+    const delta = last ? now - last : 0;
+    if (delta && delta < (moving ? 14 : 30) && !still && !paused) return request();
+    if (!still && !paused && delta) space.quality(budget.sample(delta));
+    last = now;
+    const dt = Math.min(delta || 16, 64) / 1000;
+    if (still || (paused && !drag)) velocity = 0;
+    if (!still && !paused) {
+      time += dt * (over ? 0.26 : 1);
+      yaw += (Math.PI * 2 / 110 * (over ? 0.26 : 1) + velocity) * dt;
+      velocity *= Math.exp(-5.4 * dt);
+      if (Math.abs(velocity) < 0.01) velocity = 0;
+    }
+    const ease = (value: number, end: number) =>
+      still || Math.abs(value - end) < 0.001 ? end : end + (value - end) * Math.exp(-6 * dt);
+    zoom = drag ? desiredZoom : ease(zoom, desiredZoom);
+    focus = drag ? desiredFocus : ease(focus, desiredFocus);
+    tags = still ? Number(mode === "tags") : clamp(tags + (mode === "tags" ? 1 : -1) * dt / 0.86, 0, 1);
+    change = still ? 1 : Math.min(1, change + dt / 0.62);
+    space.draw({
+      yaw, pitch, zoom, active, anchor, time, focus, change: smooth(change), tags: smooth(tags),
+      title: aiming || locked || canvas.matches(":focus-visible"),
+    });
+    if (!shown && nodes.length) { shown = true; callbacks.ready(); }
+    if (!still && (!paused || (moving && !drag))) request();
+    else { last = 0; budget.reset(); }
+  }
+  function reset() {
+    velocity = desiredFocus = 0;
+    yaw = initialYaw;
+    pitch = initialPitch;
+    desiredZoom = 1;
+    request();
+  }
+  function zoomBy(step: number) {
+    anchor = active;
+    desiredZoom = clamp(desiredZoom * step, 0.75, 4);
+    desiredFocus = clamp(1 - 1 / desiredZoom, 0, 0.8);
+    request();
+  }
+  function approach() {
+    anchor = active;
+    desiredZoom = 1.26;
+    desiredFocus = 0.62;
+    velocity = 0;
+    request();
+  }
+  bindControls(canvas, {
+    hit: space.hit,
+    current: () => ({ nodes, active }),
+    draw: request,
+    zoom: zoomBy,
+    drag(value) {
+      drag = value;
+      aiming = false;
+      if (value) velocity = 0;
+      request();
+    },
+    orbit(dx, dy, speed) {
+      // 가로로 그래프 한 폭을 끌면 정확히 한 바퀴다. 방위각에는 끝이 없다.
+      yaw -= dx * Math.PI * 2 / canvas.clientWidth;
+      pitch = clamp(pitch + dy * 0.005, 0.26, 1.12);
+      velocity = clamp(-speed * 6, -4.5, 4.5);
+      request();
+    },
+    hover(id, inside) {
+      over = inside;
+      aiming = Boolean(id);
+      canvas.style.cursor = id ? "pointer" : "grab";
+      if (id) velocity = 0;
+      if (id && id !== active && !locked) {
+        active = id;
+        callbacks.onActive(id);
+      }
+      request();
+    },
+    select(id, open) {
+      if (!nodes.some((n) => n.id === id)) return;
+      active = id;
+      callbacks.onActive(id);
+      approach();
+      if (open) callbacks.onOpen(id);
+    },
+  }, signal);
+  let short = canvas.clientHeight < 300;
+  space.resize();
+  const size = new ResizeObserver(() => {
+    if (!canvas.clientWidth || !canvas.clientHeight) return;
+    space.resize();
+    if (nodes.length && short !== (canvas.clientHeight < 300)) space.setData(nodes, colored);
+    short = canvas.clientHeight < 300;
+    change = 1;
+    request();
+  });
+  size.observe(canvas);
+  const watch = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; visibility(); });
+  watch.observe(canvas);
+  document.addEventListener("visibilitychange", visibility, { signal });
+  motion.addEventListener("change", visibility, { signal });
+  canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    lost = true;
+    callbacks.unavailable(true);
+    visibility();
+  }, { signal });
+  canvas.addEventListener("webglcontextrestored", () => {
+    lost = false;
+    callbacks.unavailable(false);
+    space.resize();
+    visibility();
+  }, { signal });
+  return {
+    setData(data, tags) {
+      change = nodes.length ? 0 : 1;
+      nodes = data;
+      colored = tags;
+      space.setData(nodes, colored);
+      request();
+    },
+    setMode(next) {
+      if (mode === next) return;
+      mode = next;
+      desiredZoom = 1;
+      desiredFocus = velocity = 0;
+      request();
+    },
+    setActive(id) {
+      if (id === active) return;
+      active = id;
+      if (locked || zoom > 1.4) approach();
+      request();
+    },
+    setLocked(value) {
+      if (locked === value) return;
+      locked = value;
+      if (value) approach();
+      else { desiredZoom = 1; desiredFocus = 0; }
+      request();
+    },
+    zoomBy, reset,
+    destroy() {
+      events.abort();
+      cancelAnimationFrame(raf);
+      size.disconnect();
+      watch.disconnect();
+      space.dispose();
+      renderer.dispose();
+      // Strict Mode는 연결된 같은 캔버스에서 효과를 즉시 다시 시작한다.
+      if (!canvas.isConnected) renderer.forceContextLoss();
+    },
+  };
+}

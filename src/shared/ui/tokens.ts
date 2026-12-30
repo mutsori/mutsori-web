@@ -7,6 +7,6 @@ export const media = {
   phone: "@media (max-width:540px)",
   /** 왼쪽 메뉴가 보이는 폭. */
   desktop: "@media (min-width:900px)",
-  /** 지도가 질문 오른쪽에 놓이는 폭. */
+  /** 내 프로필을 두 칸으로 나누는 폭. 이슈 화면은 본문 폭으로 나눈다(widgets/issue-view/layout.ts). */
   wide: "@media (min-width:1200px)",
 } as const;

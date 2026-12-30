@@ -15,3 +15,6 @@ export const TOPICS = {
 export type Topic = keyof typeof TOPICS;
 export const isTopic = (value: string): value is Topic => Object.hasOwn(TOPICS, value);
 export const TOPIC_KEYS = Object.keys(TOPICS) as Topic[];
+
+/** 홈의 첫 화면과 빈 게시판 은하의 가운데에 두는 이슈. 없으면 가장 새 이슈를 둔다. */
+export const LEAD_ISSUE = "chief-justice-impeachment";

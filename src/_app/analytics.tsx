@@ -29,5 +29,6 @@ export function Analytics({ id }: { id: string }) {
     }, 100);
     return () => clearTimeout(timer);
   }, [id, path]);
+  if (path === "/leaning" || path.startsWith("/leaning/")) return null;
   return <Script src={`https://www.googletagmanager.com/gtag/js?id=${id}`} strategy="afterInteractive" />;
 }

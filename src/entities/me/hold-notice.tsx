@@ -2,7 +2,7 @@
 import { useState } from "react";
 import styled from "styled-components";
 import { send } from "@/shared/api";
-import { ErrorText, Sub, TextButton } from "@/shared/ui";
+import { ErrorText, Sub, TextButton, WaitText } from "@/shared/ui";
 import { useMe } from "./me";
 
 const Notice = styled.div`
@@ -18,6 +18,7 @@ export function HoldNotice() {
   if (!me?.held && !me?.warned) return null;
   async function ask() {
     setBusy(true);
+    setError("");
     const result = await send("POST", "/api/hold-appeal");
     setError(result.error ?? "");
     if (result.error === undefined) await refresh();
@@ -28,7 +29,7 @@ export function HoldNotice() {
       <p>{me.warned ? "여러 계정으로 참여한 것으로 보여요. 계속되면 내 의견을 결과에서 뺄 수 있어요."
         : `${me.held === "auto" ? "이 브라우저에서 여러 계정이 목소리를 내서" : "여러 계정이 함께 참여한 것으로 보여서"}, 확인이 끝날 때까지 내 의견은 결과에 넣지 않아요.`}</p>
       {me.appealed ? <Sub>확인을 요청했어요.</Sub> : <TextButton type="button" disabled={busy} onClick={ask}>함께 쓰는 기기예요. 확인 요청하기</TextButton>}
-      {error && <ErrorText role="alert">{error}</ErrorText>}
+      {error && <ErrorText role="alert"><WaitText>{error}</WaitText></ErrorText>}
     </Notice>
   );
 }

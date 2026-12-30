@@ -9,6 +9,8 @@ import { configureServerStyles, stylisPluginRSC } from "styled-components";
 import { Analytics } from "./analytics";
 import { Registry } from "./registry";
 import { DemoBar, Footer, PageColumn, Shell, Skip } from "./shell";
+import { KeptVoices } from "@/features/voice";
+import { Toaster } from "@/shared/ui";
 import { MobileHeader, Sidebar, type NavIssue } from "@/widgets/navigation";
 import { DISCLAIMER, FEED, GA_ID, IS_DEMO, SEARCHABLE, SITE_NAME, SITE_URL } from "@/shared/config";
 import { issueTitles } from "@/shared/api/index.server";
@@ -44,6 +46,8 @@ export const viewport: Viewport = {
 const appearance = `(() => {
   const root = document.documentElement;
   try {
+    if (localStorage.getItem("mutsori-sidebar") === "closed") root.dataset.sidebar = "closed";
+    if (localStorage.getItem("mutsori-galaxy") === "closed") root.dataset.galaxy = "closed";
     const saved = localStorage.getItem("mutsori-theme");
     if (saved === "light" || saved === "dark") root.dataset.theme = saved;
   } catch {}
@@ -75,12 +79,16 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <PageColumn>
               <main id="main">{children}</main>
               <Footer>
-                <p>{DISCLAIMER}</p>
-                <Link href="/about">뭇소리 소개</Link>
-                <Link href="/privacy">개인정보 처리 안내</Link>
+                <div>
+                  <p>{DISCLAIMER}</p>
+                  <Link href="/about">뭇소리 소개</Link>
+                  <Link href="/privacy">개인정보 처리 안내</Link>
+                </div>
               </Footer>
             </PageColumn>
           </Shell>
+          <Toaster />
+          <KeptVoices />
         </Registry>
         {GA_ID && <Analytics id={GA_ID} />}
       </body>

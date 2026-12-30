@@ -89,9 +89,25 @@ export const ErrorText = styled.p`
 
 export const Drawer = styled.dialog`
   position:fixed; inset:0 0 0 auto; width:84%; max-width:340px;
-  height:100dvh; max-height:none; margin:0; padding:var(--space-2) var(--space-4) var(--space-8);
+  height:100dvh; max-height:none; margin:0;
+  padding:max(env(safe-area-inset-top), var(--drawer-top, 6px)) calc(var(--space-2) + env(safe-area-inset-right))
+    calc(var(--space-5) + env(safe-area-inset-bottom)) var(--space-2);
   border:0; background:var(--soft); color:inherit; overflow-y:auto; overscroll-behavior:contain;
-  &::backdrop { background:var(--scrim) }
+  &::backdrop { background:var(--scrim); opacity:.7 }
+  @media (prefers-reduced-motion:no-preference) {
+    @supports (transition-behavior:allow-discrete) {
+      &, &::backdrop {
+        transition:transform .3s var(--menu-ease), opacity .3s ease,
+          display .3s allow-discrete, overlay .3s allow-discrete;
+      }
+      &:not([open]) { transform:translateX(100%) }
+      &:not([open])::backdrop { opacity:0 }
+      @starting-style {
+        &[open] { transform:translateX(100%) }
+        &[open]::backdrop { opacity:0 }
+      }
+    }
+  }
 `;
 
 export const Disclosure = styled.details`

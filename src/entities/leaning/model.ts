@@ -1,11 +1,11 @@
-import type { Topic } from "@/shared/config";
+import { TOPICS, type Topic } from "@/shared/config";
 
 /** 스스로 고르거나 결과를 모을 때 쓰는 세 갈래. */
 export const SIDES = ["left", "center", "right"] as const;
 export type Side = (typeof SIDES)[number];
 export const SIDE_NAMES: Record<Side, string> = { left: "좌", center: "중도", right: "우" };
 
-/** 진단 결과로 본인에게만 보여주는 다섯 단계. */
+/** 진단 결과와 선택한 공유 카드에 쓰는 다섯 단계. */
 export const BANDS = ["left", "cleft", "center", "cright", "right"] as const;
 export type Band = (typeof BANDS)[number];
 export const BAND_NAMES: Record<Band, string> = {
@@ -82,3 +82,31 @@ function scoreV1(answers: readonly Answer[], questions: readonly Question[]) {
 
 /** 결과 글자에 입히는 좌우 색. 중도는 색을 입히지 않는다. */
 export const hue = (band: Band | null) => (band === "left" || band === "cleft" ? "left" : band === "right" || band === "cright" ? "right" : undefined);
+
+function subject(field: Topic) {
+  const name = TOPICS[field];
+  return name + ((name.charCodeAt(name.length - 1) - 0xac00) % 28 ? "은" : "는");
+}
+
+export function describeResult(band: Band | null, fields: FieldScores, version: number) {
+  if (!band) return { title: "답변이 부족해요", detail: "일곱 분야 이상에서 두 문항씩 답하면 결과가 나와요." };
+
+  const { bandOf } = scoring(version);
+  const strongest: Partial<Record<"left" | "right", { field: Topic; score: number }>> = {};
+  for (const field of FIELDS) {
+    const score = fields[field];
+    if (score == null) continue;
+    const side = hue(bandOf(score));
+    if (!side) continue;
+    const previous = strongest[side];
+    if (!previous || Math.abs(score) > Math.abs(previous.score)) strongest[side] = { field, score };
+  }
+  const { left, right } = strongest;
+  const parts = [right, left].flatMap((item) =>
+    item ? [`${subject(item.field)} ${BAND_NAMES[bandOf(item.score)]}에`] : []
+  );
+  return {
+    title: `내 성향은 ${BAND_NAMES[band]}에 가까워요`,
+    detail: parts.length ? `${parts.join(", ")} 더 가까워요.` : "결과가 나온 분야는 모두 중도에 가까워요.",
+  };
+}

@@ -12,16 +12,32 @@
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-kr": "^5.3.1",
+    "d3-selection": "^3.0.1",
+    "d3-transition": "^3.0.2",
+    "d3-zoom": "^3.0.1",
     "next": "^16.5.3",
+    "prosemirror-commands": "^1.7.3",
+    "prosemirror-history": "^1.5.3",
+    "prosemirror-inputrules": "^1.7.0",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.26.0",
+    "prosemirror-schema-list": "^1.6.1",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.45.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
     "styled-components": "^6.7.0",
-    "swr": "^2.5.1"
+    "swr": "^2.5.1",
+    "three": "0.188.0"
   },
   "devDependencies": {
+    "@types/d3-selection": "^3.0.14",
+    "@types/d3-transition": "^3.0.9",
+    "@types/d3-zoom": "^3.0.9",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
+    "@types/three": "0.188.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },

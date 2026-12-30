@@ -38,4 +38,4 @@ export type Me = {
   revisions: Record<number, number>;
   voices: Record<number, Choice>;
 };
-export type Survey = { version: number; questions: (Question & { field: Topic })[] };
+export type Survey = { version: number; questions: (Question & { pos: number; field: Topic })[] };

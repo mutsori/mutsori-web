@@ -3,6 +3,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import styled from "styled-components";
 import type { TrendPoint } from "@/entities/issue";
 import { LineChart, Segments, type LineChartSeries } from "@/shared/ui";
+import { PreviewTag, Title, TrendPreview } from "./preview";
 
 const SERIES: LineChartSeries[] = [
   { label: "찬성", color: "var(--yes)", shaded: true },
@@ -27,7 +28,8 @@ const Panels = styled.div`
   [hidden] { display:none }
 `;
 
-export function OverallOpinion({ points, children }: { points?: TrendPoint[]; children: ReactNode }) {
+/** points가 없으면(홈) 탭을 두지 않는다. preview는 아직 그릴 비율이 없다는 뜻이고, trendPreview는 받은 결과에 비율이 없다는 뜻이다. */
+export function OverallOpinion({ points, preview, trendPreview = preview, children }: { points?: TrendPoint[]; preview: boolean; trendPreview?: boolean; children: ReactNode }) {
   const id = useId();
   const [selected, setSelected] = useState(0);
   const panels = useRef<HTMLDivElement>(null);
@@ -47,11 +49,12 @@ export function OverallOpinion({ points, children }: { points?: TrendPoint[]; ch
     return () => animation.cancel();
   }, [selected]);
 
-  if (!points) return <section><h2>전체 의견</h2>{children}</section>;
+  const title = <Title><h2 id={id}>전체 의견</h2>{preview && <PreviewTag />}</Title>;
+  if (!points) return <section>{title}{children}</section>;
   return (
     <section>
       <Heading>
-        <h2 id={id}>전체 의견</h2>
+        {title}
         <Tabs role="tablist" aria-labelledby={id}>
           {["현재", "추이"].map((label, index) => (
             <button key={label} type="button" role="tab" id={`${id}-tab-${index}`} aria-controls={`${id}-panel-${index}`}
@@ -78,7 +81,7 @@ export function OverallOpinion({ points, children }: { points?: TrendPoint[]; ch
           {children}
         </div>
         <div role="tabpanel" id={`${id}-panel-1`} aria-labelledby={`${id}-tab-1`} hidden={selected !== 1} tabIndex={0}>
-          {selected === 1 && <Trend points={points} />}
+          {selected === 1 && (trendPreview ? <TrendPreview /> : <Trend points={points} />)}
         </div>
       </Panels>
     </section>

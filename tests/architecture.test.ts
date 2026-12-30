@@ -90,8 +90,9 @@ it("가상 구현은 화면 코드 가운데 설정, 작은 도구, 데이터 �
 });
 
 it("화면이 부르는 API 주소가 모두 있다", () => {
-  const routes = files("app/api").map((file) => `/${file.slice(4, -"/route.ts".length)}`);
-  const called = files("src").flatMap((file) => [...read(file).matchAll(/["'`](\/api\/[\w/-]+)/g)].map((m) => `${file} → ${m[1]}`));
+  // 주소 안의 번호 자리는 경로의 [id]와 코드의 ${issue}를 모두 *로 바꿔 견줘요.
+  const routes = files("app/api").map((file) => `/${file.slice(4, -"/route.ts".length)}`.replace(/\[\w+\]/g, "*"));
+  const called = files("src").flatMap((file) => [...read(file).matchAll(/["'`](\/api\/(?:[\w/-]|\$\{[\w.]+\})+)/g)].map((m) => `${file} → ${m[1].replace(/\$\{[\w.]+\}/g, "*")}`));
   // 카카오 로그인은 운영 서버에만 있고, 가상 실행에서는 단추가 보이지 않아요.
   expect(called.filter((call) => !routes.includes(call.split(" → ")[1]) && !call.endsWith("/api/auth/kakao"))).toEqual([]);
 });
