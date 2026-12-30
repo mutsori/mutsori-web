@@ -1,10 +1,9 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, type MouseEvent } from "react";
 import styled from "styled-components";
 import { useGraph, type GraphNode, type GraphSize } from "@/entities/board";
-import { media, Sub, TextButton } from "@/shared/ui";
+import { Button, ButtonLink, media, Modal, Sub, TextButton } from "@/shared/ui";
 import type { Mode } from "./engine";
 import { nodeHref, type Published } from "./published";
 
@@ -81,6 +80,10 @@ const Caption = styled.a`
   ${media.phone} { height:48px; padding:0 var(--space-3); border-radius:0 0 12px 12px; gap:var(--space-2) }
 `;
 
+const Actions = styled.div`
+  display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); margin-top:var(--space-5);
+`;
+
 const plain = (event: MouseEvent) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 type Props = {
@@ -98,11 +101,17 @@ type Props = {
  * 접어 두면 자료도 그리는 코드도 받지 않는다. 모든 글은 옆의 목록에서 읽을 수 있다.
  */
 export function Galaxy({ published, initiallyEmpty, tag, active, onActive, onOpen, reading }: Props) {
-  const router = useRouter();
   const [folded] = useGalaxyFold();
   const [size, setSize] = useState<GraphSize | null>(null);
   const [mode, setMode] = useState<Mode>("galaxy");
   const [ready, setReady] = useState(false);
+  /* 이슈는 다른 화면으로 가므로 옮기기 전에 묻는다. 닫히는 동안에도 글이 남게 이슈와 열림을 따로 둔다. */
+  const [asked, setAsked] = useState<Published["nodes"][number]>();
+  const [asking, setAsking] = useState(false);
+  function ask(id: string) {
+    setAsked(published.nodes.find((one) => one.id === id));
+    setAsking(true);
+  }
   // 화면 폭은 브라우저에서만 안다. 알기 전에는 자료를 받지 않는다.
   useEffect(() => {
     const phone = matchMedia("(max-width:540px)");
@@ -120,7 +129,7 @@ export function Galaxy({ published, initiallyEmpty, tag, active, onActive, onOpe
     ?? nodes?.reduce<GraphNode | undefined>((top, node) => (top && top.likes >= node.likes ? top : node), undefined);
   const likes = picked ? `공감 ${picked.likes.toLocaleString("ko-KR")}명` : "";
 
-  return (
+  return <>
     <Panel aria-label={issues ? "찬반 이슈" : "글 사이의 연결"} data-galaxy-panel>
       <Bar>
         <div data-mode role="group" aria-label={issues ? "이슈 배치" : "글 배치"}>
@@ -134,12 +143,12 @@ export function Galaxy({ published, initiallyEmpty, tag, active, onActive, onOpe
       </Bar>
       <Stage>
         {!folded && !failed && graph && data && nodes && nodes.length > 0 && (
-          <GalaxyCanvas nodes={nodes} issues={issues} colored={data.colored} mode={mode} active={picked?.id ?? null} locked={reading}
+          <GalaxyCanvas nodes={nodes} issues={issues} colored={data.colored} mode={mode} active={picked?.id ?? null} locked={reading || asking}
             label={issues ? `${picked?.title}, 찬반 이슈 열기` : picked ? `${picked.title}, ${likes}, 글 열기` : "글 사이의 연결"}
             onActive={onActive} onReady={setReady} onOpen={(id) => {
               const node = nodes.find((one) => one.id === id);
               if (!node) return;
-              if (issues) router.push(nodeHref(node));
+              if (issues) ask(id);
               else onOpen(node, null);
             }} />
         )}
@@ -147,9 +156,16 @@ export function Galaxy({ published, initiallyEmpty, tag, active, onActive, onOpe
         {failed && <div data-note><p>그래프를 불러오지 못했어요.</p><TextButton type="button" onClick={retry}>다시 불러오기</TextButton></div>}
         {!failed && nodes?.length === 0 && <div data-note><Sub>{tag ? `#${tag} 태그의 글이 아직 없어요.` : "아직 글이 없어요."}</Sub></div>}
       </Stage>
-      <Caption href={picked && nodeHref(picked)} onClick={(event) => { if (!issues && picked && plain(event)) { event.preventDefault(); onOpen(picked, event.currentTarget); } }}>
+      <Caption href={picked && nodeHref(picked)} onClick={(event) => { if (!picked || !plain(event)) return; event.preventDefault(); if (issues) ask(picked.id); else onOpen(picked, event.currentTarget); }}>
         {picked && <><strong>{picked.title}</strong>{picked.posts && <span>원글 {picked.posts.length}개</span>}<span>{issues ? picked.tags[0] : likes}</span></>}
       </Caption>
     </Panel>
-  );
+    <Modal open={asking} title={`‘${asked?.title}’ 이슈로 이동할까요?`} onDismiss={() => setAsking(false)}>
+      <p>{asked?.question}</p>
+      <Actions>
+        <Button type="button" onClick={() => setAsking(false)}>더 둘러보기</Button>
+        <ButtonLink data-variant="solid" href={asked ? nodeHref(asked) : "/board"}>이동하기</ButtonLink>
+      </Actions>
+    </Modal>
+  </>;
 }
