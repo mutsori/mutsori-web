@@ -7,8 +7,15 @@ import { fitQuestion } from "./og-text";
 
 const font = (subset: string) => readFile(join(process.cwd(), "assets/fonts", `ibm-plex-sans-kr-${subset}-700-normal.woff`));
 
-export async function issueImage(topic: string, question: string, headers?: HeadersInit) {
+export async function ogFonts() {
   const [korean, latin] = await Promise.all([font("korean"), font("latin")]);
+  return [
+    { name: "PlexLatin", data: latin, weight: 700 as const },
+    { name: "PlexKorean", data: korean, weight: 700 as const },
+  ];
+}
+
+export async function issueImage(topic: string, question: string, headers?: HeadersInit) {
   const { lines, size } = fitQuestion(question);
   const answer = { display: "flex", alignItems: "center", width: 400, height: 150, paddingLeft: 48 } as const;
   return new ImageResponse(
@@ -32,10 +39,7 @@ export async function issueImage(topic: string, question: string, headers?: Head
     ),
     {
       width: 1200, height: 630, headers,
-      fonts: [
-        { name: "PlexLatin", data: latin, weight: 700 },
-        { name: "PlexKorean", data: korean, weight: 700 },
-      ],
+      fonts: await ogFonts(),
     },
   );
 }

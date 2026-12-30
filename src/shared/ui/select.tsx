@@ -5,6 +5,11 @@ import { ErrorText } from "./controls";
 
 const Root = styled.div`
   display:block; min-width:0; font-size:var(--text-sm);
+  &[data-overlay] {
+    position:absolute; inset:0;
+    > div:first-child { margin:0; height:100% }
+    input { opacity:0; height:100%; min-height:0; padding:0 }
+  }
 `;
 const Trigger = styled.div`
   position:relative; margin-top:var(--space-1);
@@ -38,9 +43,11 @@ type Props = {
   onChange: (value: string) => void;
   disabled?: boolean;
   error?: string;
+  /** 별도 표시가 있는 한 줄 전체를 선택 영역으로 쓴다. */
+  overlay?: boolean;
 };
 
-export function Select({ label, value, options, onChange, disabled, error }: Props) {
+export function Select({ label, value, options, onChange, disabled, error, overlay }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -130,20 +137,24 @@ export function Select({ label, value, options, onChange, disabled, error }: Pro
   }
 
   return (
-    <Root>
-      <label htmlFor={id}>{label}</label>
+    <Root data-overlay={overlay || undefined}>
+      {!overlay && <label htmlFor={id}>{label}</label>}
       <Trigger>
         {/* 휴대폰에서 목록을 열 때 화면 자판이 올라와 가리지 않게 한다. 실제 자판으로는 그대로 찾을 수 있다. */}
-        <input id={id} role="combobox" ref={input} disabled={disabled} autoComplete="off" inputMode="none"
-          aria-autocomplete="list" aria-expanded={open} aria-controls={id + "-list"}
+        <input readOnly={overlay} aria-label={overlay ? label : undefined} id={id} role="combobox" ref={input} disabled={disabled} autoComplete="off" inputMode="none"
+          aria-autocomplete={overlay ? "none" : "list"} aria-expanded={open} aria-controls={id + "-list"}
           aria-activedescendant={open && current >= 0 ? id + "-" + current : undefined}
           aria-invalid={!!error} aria-describedby={error ? id + "-error" : undefined}
-          value={open ? query : options[selected]?.label ?? ""}
+          value={open && !overlay ? query : options[selected]?.label ?? ""}
           placeholder={options[selected]?.label ?? "골라 주세요"}
-          onFocus={e => e.target.select()} onClick={() => open ? close() : setActive(Math.max(selected, 0))}
+          onFocus={e => { if (!overlay) e.target.select(); }} onClick={event => {
+            event.currentTarget.focus({ preventScroll: true });
+            if (open) close();
+            else setActive(Math.max(selected, 0));
+          }}
           onKeyDown={keyDown} onBlur={close}
           onChange={e => { setQuery(e.target.value); setActive(0); }} />
-        <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m3 6 5 5 5-5" /></svg>
+        {!overlay && <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m3 6 5 5 5-5" /></svg>}
       </Trigger>
       <Menu id={id + "-list"} ref={menu} role="listbox" aria-label={label} popover="manual"
         onMouseDown={e => e.preventDefault()}>

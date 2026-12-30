@@ -36,6 +36,7 @@ export async function currentUser(): Promise<User | undefined> {
 }
 
 export const accountOf = (id: string) => accounts.get(id);
-export async function residenceOf(id: string) {
-  return accounts.get(id)?.district;
+export async function profileOf(id: string) {
+  const account = accounts.get(id);
+  return account?.district ? { district: account.district, demographics: account.demographics !== null } : undefined;
 }

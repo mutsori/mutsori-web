@@ -3,7 +3,7 @@
  * 숫자는 이슈 주소로 정해지는 난수라서 다시 열어도 같고, 집단끼리 합이 맞지 않아요.
  */
 import { DISTRICTS, SIDOS } from "@/entities/district/model";
-import type { DistrictResult, GroupResult, Results, Share, TrendPoint } from "@/entities/issue/model";
+import type { DatedResults, DistrictResult, GroupResult, Results, Share, TrendPoint } from "@/entities/issue/model";
 import { FIELDS, PER_FIELD, SIDES } from "@/entities/leaning/model";
 import { TOPICS } from "@/shared/config/topics";
 import { AGE_BANDS, koreanDay } from "@/shared/lib/age";
@@ -34,12 +34,12 @@ const ISSUES: Issue[] = [
   {
     ...example, id: 3, slug: "four-day-week", topic: "labor", short_title: "주 4일 시범",
     question: "공공기관부터 주 4일 근무를 시범 운영해야 할까요?",
-    background: "화면을 확인하려고 지어낸 예시 이슈예요. 참여자가 30명이 되지 않아 결과를 숨긴 모습을 보여 줘요.",
+    background: "화면을 확인하려고 지어낸 예시 이슈예요. 아직 아무도 참여하지 않은 모습을 보여 줘요.",
     point_for: "", point_against: "", sections: [], sources: [],
     published_at: day("2026-01-02"), updated_at: day("2026-01-02"),
   },
 ];
-/** 결과를 숨긴 모습을 보여 주는 이슈 */
+/** 참여자가 없는 모습을 보여 주는 이슈 */
 const QUIET = "four-day-week";
 
 /** 글자에서 시작해 늘 같은 순서로 나오는 수 */
@@ -51,8 +51,8 @@ function dice(seed: string) {
   };
 }
 
-function build(slug: string): Results {
-  const empty = { n: null, share: null, sides: SIDES.map((side) => ({ side, share: null })), districts: {}, demographics: null };
+function build(slug: string): DatedResults {
+  const empty = { at: Date.now(), n: null, share: null, sides: SIDES.map((side) => ({ side, share: null })), districts: {}, demographics: null };
   if (slug === QUIET) return empty;
   const roll = dice(slug);
   const middle = roll(40, 60);
@@ -77,14 +77,14 @@ function build(slug: string): Results {
     for (const b of names.slice(i + 1)) two[`${a}×${b}`] = axes[a].map(() => axes[b].map(group));
   });
   return {
-    ...overall, districts,
+    at: Date.now(), ...overall, districts,
     sides: SIDES.map((side, k) => ({ side, share: one.side[k] && { yes: one.side[k].yes, no: one.side[k].no, unsure: one.side[k].unsure } })),
     demographics: { ...overall, asOf: koreanDay(new Date()), axes, one, two },
   };
 }
 
-const built = new Map<string, Results>();
-export async function getResults(issue: Pick<Issue, "slug">): Promise<Results> {
+const built = new Map<string, DatedResults>();
+export async function getResults(issue: Pick<Issue, "slug">): Promise<DatedResults> {
   if (!built.has(issue.slug)) built.set(issue.slug, build(issue.slug));
   return built.get(issue.slug)!;
 }
@@ -132,6 +132,7 @@ export async function survey(): Promise<Survey> {
   return {
     version: 1,
     questions: FIELDS.flatMap((field, f) => Array.from({ length: PER_FIELD }, (_, k) => ({
+      pos: f * PER_FIELD + k + 1,
       field,
       text: `가상 문항이에요. ${TOPICS[field]} 분야의 ${order[k]} 번째 주장에 얼마나 동의하나요?`,
       direction: (f + k) % 2 ? 1 : -1,

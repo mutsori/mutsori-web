@@ -21,6 +21,15 @@ export const Wide = styled.div`
 export const Narrow = styled.div`
   max-width:var(--page-narrow); margin:0 auto; padding:var(--space-5) var(--space-4) 48px;
   &[data-slim] { max-width:var(--page-slim) }
+  ${media.desktop} {
+    &[data-slim] { padding-top:calc(2 * var(--space-8)) }
+    &:not([data-slim]) {
+      margin-left:max(0px, (100% - var(--page-wide)) / 2);
+      padding:var(--space-8) var(--space-8) 48px;
+      max-width:calc(var(--page-narrow) + 2 * var(--space-8));
+    }
+    &[data-survey]:not([data-slim]) { max-width:864px }
+  }
 `;
 
 /** 소개와 안내처럼 제목과 문단이 이어지는 글. */

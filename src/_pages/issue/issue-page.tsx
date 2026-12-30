@@ -30,7 +30,8 @@ export default async function IssuePage({ params }: Props) {
   const issue = await load((await params).slug);
   if (!issue) notFound();
   const [results, issues] = await Promise.all([getResults(issue), listIssues()]);
-  const trend = await getTrend(issue.id, results);
+  // 지금 비공개면 지난 기록의 인원과 비율도 브라우저로 보내지 않는다.
+  const trend = results.share ? await getTrend(issue.id, results) : [];
   const others = issues.filter((i) => i.id !== issue.id);
   const related = [...others.filter((i) => i.topic === issue.topic), ...others.filter((i) => i.topic !== issue.topic)].slice(0, 3);
   const url = `${SITE_URL}/issues/${issue.slug}`;

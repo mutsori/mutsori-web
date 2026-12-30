@@ -33,6 +33,30 @@ html {
   --banner-text: light-dark(#ffffff, #c4cad3);
   --hidden-edge: light-dark(#4a4d57, #858e9b);
   --scrim: rgb(10 12 17 / 58%);
+  /*
+   * 이슈 게시판 그래프. 원의 색은 글의 첫 태그다. 많이 쓰인 태그 넷에만 색을 주고(1~4) 나머지는 중립색(0)이다.
+   * 찬성 초록, 반대 보라, 좌 파랑, 우 빨강과 그 옅은 색(분홍)을 피해 청록, 주황, 노랑, 모래색만 쓴다. -soft는 원을 채우는 색이다.
+   */
+  --tag-0-night: #c6ced8;
+  --tag-0: light-dark(#596776, var(--tag-0-night));
+  --tag-0-soft: light-dark(#c0ccd7, #475565);
+  --tag-1-night: #6cdeeb;
+  --tag-1: light-dark(#137987, var(--tag-1-night));
+  --tag-1-soft: light-dark(#8cd9e3, #1b6978);
+  --tag-2-night: #feb789;
+  --tag-2: light-dark(#a65324, var(--tag-2-night));
+  --tag-2-soft: light-dark(#ffbd92, #794a34);
+  --tag-3-night: #e4d195;
+  --tag-3: light-dark(#74622e, var(--tag-3-night));
+  --tag-3-soft: light-dark(#ead99f, #756439);
+  --tag-4-night: #cdb9a3;
+  --tag-4: light-dark(#6f5b4a, var(--tag-4-night));
+  --tag-4-soft: light-dark(#e3d5c5, #54483d);
+  --galaxy-panel: #060911;
+  --galaxy-ink: #f1f4f6;
+  /* 그래프에서 고른 글을 목록에서 알리는 면과 띠. */
+  --wash: light-dark(#f2f8f9, #1b2c32);
+  --wash-edge: light-dark(#096c7a, #78d9e9);
 
   /* 글자 크기. 작은 것부터 14, 14, 16, 16, 18, 20, 24, 27px. */
   --text-xs: .875rem;
@@ -78,7 +102,10 @@ html {
   --page-narrow: 720px;
   --page-slim: 480px;
   --sidebar: 272px;
+  --menu-ease: cubic-bezier(.22,.08,.16,1);
 }
+html:has(dialog[open][data-drawer]) { overflow:hidden; padding-right:var(--drawer-gutter, 0px) }
+html[data-sidebar=closed] { --sidebar:72px }
 html[data-theme=light] { color-scheme:light }
 html[data-theme=dark] { color-scheme:dark }
 ::placeholder { color:var(--sub); opacity:1 }

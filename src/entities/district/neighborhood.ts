@@ -33,7 +33,7 @@ function formerCity(region: string, city: string, town: string) {
   return "";
 }
 
-const squeeze = (text: string) => text.replace(/[\s.·․,]/g, "");
+export const squeeze = (text: string) => text.replace(/[\s.·․,]/g, "");
 
 export function buildPlaces(rows: AreaRow[]) {
   const legal = new Map<string, Place>();
@@ -72,7 +72,7 @@ export function singleDistrict(place: Place) {
 }
 
 /** 정하지 못한 동네에서 직접 고를 선거구 후보. 같은 시·군·구에 걸친 선거구다. */
-export function districtsNear(places: Place[], place: Place) {
+export function districtsNear(places: Place[], place: Pick<Place, "region" | "city">) {
   const city = place.city.split(" ")[0];
   const codes = new Set<string>();
   for (const other of places) {
@@ -82,14 +82,16 @@ export function districtsNear(places: Place[], place: Place) {
   return [...codes].sort();
 }
 
-const simplify = (text: string) => text
+export const simplify = (text: string) => text
+  .replace(/(서울|부산|대구|인천|대전|울산|세종)시(?=\s|$)/g, "$1")
+  .replace(/(강원|제주)도(?=\s|$)/g, "$1")
   .replace(/전남광주통합특별시/g, "전남광주")
   .replace(/충청북도/g, "충북").replace(/충청남도/g, "충남").replace(/경상북도/g, "경북")
   .replace(/경상남도/g, "경남").replace(/전라남도/g, "전남").replace(/전라북도/g, "전북").replace(/경기도/g, "경기")
   .replace(/특별자치[시도]|특별시|광역시|제(?=\d)|[.·․,]/g, "");
 
-/** 띄어 쓴 낱말이 모두 들어 있는 동네를 찾는다. 이름이 꼭 맞는 것, 이름으로 시작하는 것 순서다. */
-export function searchPlaces(places: Place[], query: string, limit = 60) {
+/** 띄어 쓴 낱말이 모두 들어 있는 동네와 점수. 이름이 꼭 맞으면 2점 이상이다. */
+export function rankPlaces(places: Place[], query: string) {
   const words = simplify(query).trim().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const needle = words.at(-1)!;
@@ -102,7 +104,10 @@ export function searchPlaces(places: Place[], query: string, limit = 60) {
   return places
     .filter(place => words.every(word => place.key.includes(word)))
     .map(place => ({ place, score: score(place) }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map(found => found.place);
+    .sort((a, b) => b.score - a.score);
+}
+
+/** 동네를 찾는다. 이름이 꼭 맞는 것, 이름으로 시작하는 것 순서다. */
+export function searchPlaces(places: Place[], query: string, limit = 60) {
+  return rankPlaces(places, query).slice(0, limit).map(found => found.place);
 }

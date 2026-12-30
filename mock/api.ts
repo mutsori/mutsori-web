@@ -7,24 +7,14 @@ import { districtLabel, findDistrict } from "@/entities/district/model";
 import { scoreAnswers, SIDES } from "@/entities/leaning/model";
 import { HAS_DEMO_LOGIN } from "@/shared/config/env";
 import { ageOn, bandOf, birthDateProblem, koreanDay } from "@/shared/lib/age";
-import { findIssue, survey } from "./data";
+import { findIssue, getResults, survey } from "./data";
+import { change, fail, ok } from "./http";
 import { accountOf, currentUser, signIn, signOut, type Account } from "./session";
 import type { Me } from "./types";
 
-type Body = Record<string, unknown>;
-const ok = (more: object = {}) => Response.json({ ok: true, ...more });
-const fail = (status: number, error: string, code?: string) => Response.json({ error, code }, { status });
-const STALE = "화면이 오래됐어요. 새로고침하고 다시 시도해 주세요.";
+export * from "./board-api";
 
-/** 로그인한 계정과 요청 내용을 꺼내 준다. settled는 동네를 고른 뒤에만 할 수 있는 일. */
-async function change(request: Request, settled: boolean, run: (account: Account, body: Body) => Response | Promise<Response>) {
-  const user = await currentUser();
-  const account = user && accountOf(user.id);
-  if (!account) return fail(401, "로그인이 필요해요.");
-  if (settled && !account.district) return fail(409, "사는 동네를 먼저 골라 주세요.", "residence");
-  const body: unknown = await request.json().catch(() => null);
-  return run(account, body && typeof body === "object" ? (body as Body) : {});
-}
+const STALE = "화면이 오래됐어요. 새로고침하고 다시 시도해 주세요.";
 
 export async function demoLogin() {
   if (!HAS_DEMO_LOGIN) return fail(404, "찾을 수 없어요.");
@@ -64,6 +54,7 @@ export function residence(request: Request) {
 
 export function voice(request: Request) {
   return change(request, true, (account, { issue, choice, baseRevision }) => {
+    if (!account.demographics) return fail(409, "나이대와 성별을 먼저 알려 주세요.", "demographics");
     if (typeof issue !== "number" || !findIssue(issue) || (choice !== 1 && choice !== 2 && choice !== 3)) return fail(400, STALE);
     const revision = account.revisions[issue] ?? 0;
     if (account.voices[issue] === choice) return ok({ revision, held: false });
@@ -72,6 +63,14 @@ export function voice(request: Request) {
     account.revisions[issue] = revision + 1;
     return ok({ revision: revision + 1, held: false });
   });
+}
+
+/** 목소리를 낸 뒤 화면이 다시 받는 결과. 가상 결과는 내 의견으로 바뀌지 않아 같은 값을 줘요. */
+export async function results(_: Request, { params }: { params: Promise<{ id: string }> }) {
+  const issue = findIssue(Number((await params).id));
+  if (!(await currentUser())) return fail(401, "로그인이 필요해요.");
+  if (!issue) return fail(404, "이슈를 찾을 수 없어요.");
+  return Response.json({ ...(await getResults(issue)), at: Date.now() }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 /** 결과에서 빠진 사람의 확인 요청. 가상 실행에는 그런 계정이 없어 받기만 해요. */

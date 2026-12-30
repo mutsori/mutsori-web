@@ -23,6 +23,7 @@ export function group(data: Demographics, filters: Filters): GroupResult {
   const i = filters[a]!;
   return b ? data.two[a + "×" + b]?.[i]?.[filters[b]!] ?? null : data.one[a][i];
 }
+/** 나이대와 성별 표에만 해당한다. */
 export const privacy = "30명보다 적거나, 적은 집단이 드러나지 않게 숨겼어요.";
 /** 나이나 성별로 나눠 볼 때만 스스로 입력한 값이라고 덧붙인다. */
 export function DateNote({ data, self = true }: { data: Demographics; self?: boolean }) {
@@ -45,28 +46,26 @@ const Band = styled.div`
   [data-track] { grid-column:1/-1; background:var(--soft); border-radius:4px; overflow:hidden }
   i { display:block; height:6px; background:var(--sub) }
 `;
-export function Comparison({ results, filters }: { results: Results; filters: Filters }) {
-  const [choice, setChoice] = useState<Axis>("side");
+const options = axes.filter(a => a !== "sido");
+/** 늘 전국 기준이다. */
+export function Comparison({ results }: { results: Results }) {
+  const [axis, setAxis] = useState<Axis>("side");
   const data = results.demographics;
-  const [first, second] = active(filters);
-  if (second || (first && !data)) return null;
-  const options = axes.filter(a => a !== "sido" && a !== first);
-  const axis = options.includes(choice) ? choice : options[0];
-  const snapshot = first || axis !== "side" ? data : null;
+  const snapshot = axis !== "side" ? data : null;
   const rows = snapshot ? snapshot.axes[axis].map((value, i) => {
-    const result = group(snapshot, { ...filters, [axis]: i });
+    const result = group(snapshot, { [axis]: i });
     return { name: label(axis, value), share: result, n: result?.n };
   }) : results.sides.map(({ side, share }) => ({ name: SIDE_NAMES[side], share, n: undefined }));
-  const total = data && (first ? group(data, filters)?.n : data.n);
+  const total = data?.n;
   const hidden = rows.every(row => !row.share);
   return (
-    <section id="groups">
-      <h2>{first && data ? label(first, data.axes[first][filters[first]!]) + " · " : ""}{titles[axis]}{axis !== "gender" && "별"} 찬반</h2>
+    <section>
+      <h2>전국 {titles[axis]}{axis !== "gender" && "별"} 찬반</h2>
       {data && <Segments role="group" aria-label="찬반 비교 기준">
-        {options.map(a => <button key={a} type="button" aria-pressed={a === axis} onClick={() => setChoice(a)}>{titles[a]}</button>)}
+        {options.map(a => <button key={a} type="button" aria-pressed={a === axis} onClick={() => setAxis(a)}>{titles[a]}</button>)}
       </Segments>}
       <div aria-live="polite">
-        {hidden ? <p>{titles[axis]}{axis !== "gender" && "별"} 결과는 모두 비공개예요.</p> : rows.map(({ name, share }) => (
+        {hidden ? <p>{snapshot ? `${titles[axis]}${axis !== "gender" ? "별" : ""} 결과는 모두 비공개예요.` : "아직 성향을 밝힌 참여자가 없어요."}</p> : rows.map(({ name, share }) => (
           <Opinion key={name}>
             <div>
               <strong>{name}</strong>
@@ -74,7 +73,7 @@ export function Comparison({ results, filters }: { results: Results; filters: Fi
                 <span>찬성 <b>{share.yes}%</b></span>
                 <span>반대 <b>{share.no}%</b></span>
                 <span>모름 {share.unsure}%</span>
-              </> : <span>비공개</span>}
+              </> : <span>{snapshot ? "비공개" : "아직 없음"}</span>}
             </div>
             {share && <ShareBar share={share} thin />}
           </Opinion>
