@@ -125,6 +125,8 @@ export function universe(canvas: HTMLCanvasElement, overlay: HTMLElement, render
     camera.zoom = zoom * range / distance;
     camera.updateProjectionMatrix();
     camera.position.setFromSphericalCoords(range, Math.PI / 2 - pitch, yaw);
+    // 바로 위나 아래를 지나 뒤집혀도 화면이 튀지 않게 카메라의 위쪽을 기울기에 맞춘다.
+    camera.up.set(-Math.sin(pitch) * Math.sin(yaw), Math.cos(pitch), -Math.sin(pitch) * Math.cos(yaw));
     camera.lookAt(0, 0, 0);
     camera.rotateZ(-0.31 * (1 - tags));
     const { size, dx } = placeClusters(tags);

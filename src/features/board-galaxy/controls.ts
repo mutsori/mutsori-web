@@ -3,7 +3,8 @@ import { byLikes, type Dot } from "./layout";
 type Controls = {
   hit(x: number, y: number, touch: boolean): string | null;
   hover(id: string | null, inside: boolean): void;
-  orbit(dx: number, dy: number, speed: number): void;
+  /** 끈 거리(px)와 그때까지 걸린 시간(ms) */
+  orbit(dx: number, dy: number, elapsed: number): void;
   zoom(step: number): void;
   select(id: string, open: boolean): void;
   current(): { nodes: Dot[]; active: string | null };
@@ -47,18 +48,18 @@ export function bindControls(canvas: HTMLCanvasElement, controls: Controls, sign
     }
     const dx = e.clientX - prev.clientX, dy = e.clientY - prev.clientY;
     if (!moved && Math.hypot(dx, dy) < 6) return;
-    moved = true;
     tap = null;
+    // 손가락을 세로로 밀기 시작하면 페이지가 스크롤된다. 가로로 시작한 뒤에는 어느 쪽으로든 돈다.
+    if (!moved && e.pointerType === "touch" && Math.abs(dy) > Math.abs(dx)) return;
+    moved = true;
     pointers.set(e.pointerId, e);
-    if (e.pointerType === "touch" && Math.abs(dy) > Math.abs(dx)) return;
-    controls.orbit(dx, e.pointerType === "touch" ? 0 : dy, dx / Math.max(8, e.timeStamp - prev.timeStamp));
+    controls.orbit(dx, dy, Math.max(8, e.timeStamp - prev.timeStamp));
   });
   function release(e: PointerEvent) {
     if (!pointers.delete(e.pointerId)) return;
     if (pointers.size) return;
     controls.drag(false);
-    if (tap && e.type === "pointerup") controls.select(tap, true);
-    tap = null;
+    if (e.type !== "pointerup") tap = null;
   }
   on("pointerup", release);
   on("pointercancel", release);
@@ -67,9 +68,11 @@ export function bindControls(canvas: HTMLCanvasElement, controls: Controls, sign
     e.preventDefault();
     controls.zoom(Math.exp(-Math.sign(e.deltaY) * Math.min(0.24, Math.abs(e.deltaY) * (e.deltaMode ? 0.04 : 0.002))));
   }, { signal, passive: false });
+  // 손을 뗄 때 열면 뒤따르는 클릭이 새로 뜬 창의 바깥을 눌러 바로 닫는다. 그래서 클릭에서 연다.
   on("click", (e) => {
-    const { active } = controls.current();
-    if (!e.detail && active) controls.select(active, true);
+    const id = e.detail ? tap : controls.current().active;
+    tap = null;
+    if (id) controls.select(id, true);
   });
   on("keydown", (e) => {
     const { active, nodes } = controls.current();
