@@ -4,6 +4,7 @@ import styled from "styled-components";
 import { SrOnly, type GraphNode } from "@/entities/board";
 import { media } from "@/shared/ui";
 import { createGalaxy, type Engine, type Mode } from "./engine";
+import type { Meaning } from "./layout";
 
 const Canvas = styled.canvas`
   display:block; width:100%; height:100%; touch-action:pan-y; cursor:grab; outline-offset:-3px; user-select:none;
@@ -29,13 +30,16 @@ const icon = (path: string) => (
 );
 
 type Props = {
+  /** 글 없이 찬반 이슈만 띄울 때. */
   issues: boolean; nodes: GraphNode[]; colored: string[]; mode: Mode; active: string | null; locked: boolean; label: string;
+  /** 서버가 벡터로 계산한 가까움. 없으면 태그와 제목의 글자로 견준다. */
+  meaning?: Meaning;
   onActive: (id: string) => void; onOpen: (id: string) => void;
   /** 첫 장면을 그렸거나 그릴 수 없다고 알려 줄 수 있으면 true. 치워지면 false. */
   onReady: (ready: boolean) => void;
 };
 /** 그래프를 그리는 부분. 목록이 보인 뒤에 따로 불러온다. 그리기는 engine.ts가 하고 여기서는 자료와 고른 글만 넘긴다. */
-export default function GalaxyCanvas({ issues, nodes, colored, mode, active, locked, label, onActive, onOpen, onReady }: Props) {
+export default function GalaxyCanvas({ issues, nodes, colored, meaning, mode, active, locked, label, onActive, onOpen, onReady }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -54,14 +58,14 @@ export default function GalaxyCanvas({ issues, nodes, colored, mode, active, loc
     return () => { made?.destroy(); engine.current = null; handlers.current.onReady(false); };
   }, []);
   useEffect(() => engine.current?.setMode(mode), [mode]);
-  useEffect(() => engine.current?.setData(nodes, colored), [nodes, colored]);
+  useEffect(() => engine.current?.setData(nodes, colored, meaning), [nodes, colored, meaning]);
   useEffect(() => engine.current?.setActive(active), [active, nodes]);
   useEffect(() => engine.current?.setLocked(locked), [locked]);
 
   return (
     <>
       <Canvas ref={ref} tabIndex={unavailable ? -1 : 0} aria-hidden={unavailable} role="button" aria-label={label} aria-describedby="galaxy-help" />
-      <SrOnly id="galaxy-help">{issues ? "밝은 별 하나가 찬반 이슈 하나예요. 색은 분야를 뜻해요. 방향키로 고르고 Enter로 열어요." : "밝은 별 하나가 글 하나예요. 크기는 공감 수, 색은 첫 태그, 선은 같은 태그를 뜻해요. 방향키로 고르고 Enter로 열어요. 모든 글은 아래 목록에서도 읽을 수 있어요."}</SrOnly>
+      <SrOnly id="galaxy-help">{issues ? "밝은 별 하나가 찬반 이슈 하나예요. 선은 비슷한 주제를 이어요. 방향키로 고르고 Enter로 열어요." : "밝은 별 하나가 찬반 이슈나 글 하나예요. 글은 크기가 공감 수, 색이 첫 태그예요. 빛줄기가 긴 흰 별은 찬반 이슈예요. 선은 비슷한 주제를 이어요. 방향키로 고르고 Enter로 열어요. 모든 글은 아래 목록에서도 읽을 수 있어요."}</SrOnly>
       <Overlay ref={overlay} aria-hidden="true" hidden={unavailable} />
       {unavailable ? <div data-note><p>이 기기에서는 그래프를 볼 수 없어요. {issues ? "이슈는" : "글은"} 목록에서 볼 수 있어요.</p></div> : <Zoom>
         <button type="button" aria-label="축소" title="축소" onClick={() => engine.current?.zoomBy(1 / 1.35)}>{icon("M5 12h14")}</button>

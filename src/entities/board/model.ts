@@ -88,9 +88,18 @@ export type GraphSize = keyof typeof GRAPH_SIZES;
 export const isGraphSize = (value: unknown): value is GraphSize => value === "wide" || value === "phone";
 /** 색을 주는 태그 수. 많이 쓰인 태그부터 이만큼만 색을 주고 나머지는 중립색이다. */
 export const COLORED_TAGS = 4;
-/** 그래프의 점 하나. 글 하나이거나 합친 묶음 하나다. posts는 묶음의 원글 번호다. 본문, 시각, 찬반은 넣지 않는다. */
-export type GraphNode = { id: string; title: string; tags: string[]; likes: number; posts?: string[] };
-export type Graph = { nodes: GraphNode[]; colored: string[]; read: number };
+/** 그래프의 점 하나. 글 하나이거나 합친 묶음 하나다. posts는 묶음의 원글 번호다. 본문, 시각, 찬반은 넣지 않는다.
+ * issue는 이 글이나 묶음이 올라가 된 공개 이슈의 주소다. 은하는 제 별 대신 그 이슈의 별로 그린다. */
+export type GraphNode = { id: string; title: string; tags: string[]; likes: number; posts?: string[]; issue?: string };
+/** 은하에 함께 띄우는 공개 이슈 수와, 글 목록 위에 고정하는 수. 은하는 새 이슈가 먼저 있던 이슈를 밀어내지 않게 넉넉히 둔다. */
+export const GRAPH_ISSUES = 12, PINNED_ISSUES = 3;
+/**
+ * 뜻이 가까운 쌍. 서버가 벡터로 계산해 [자리, 자리, 코사인]만 준다. 벡터 자체는 내보내지 않는다.
+ * 자리는 nodes 뒤에 issues(벡터가 있는 공개 이슈의 주소)를 이은 순서다. plain은 벡터가 없는 nodes의 자리이고, 그 점은 태그와 제목의 글자로 견준다.
+ */
+export type Near = { issues: string[]; plain: number[]; pairs: [number, number, number][] };
+/** near가 없으면(키 없음, 시험판) 모든 점을 태그와 제목의 글자로 견준다. */
+export type Graph = { nodes: GraphNode[]; colored: string[]; read: number; near?: Near };
 /** 합친 묶음. 공감은 원글에 공감한 서로 다른 계정 수이고, 공감은 원글에서만 누른다. */
 export type Group = { id: string; question: string; likes: number; posts: string[]; read: number; issue?: string };
 

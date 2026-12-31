@@ -75,6 +75,7 @@ export async function popularTags(limit = 20): Promise<string[]> {
   return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, limit).map(([tag]) => tag);
 }
 
+/** 가상 실행에는 글의 벡터가 없어 뜻이 가까운 쌍(near)을 주지 않아요. 화면은 태그와 제목의 글자로 자리를 정하고 같은 태그끼리 이어요. */
 export async function getGraph(size: GraphSize = "wide", tag = ""): Promise<Graph> {
   return {
     nodes: newest(tag).slice(0, GRAPH_SIZES[size]).map(({ id, title, tags, likes }) => ({ id, title, tags, likes: likes.size })),

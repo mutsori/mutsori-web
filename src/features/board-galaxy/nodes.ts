@@ -16,9 +16,15 @@ export function tagColors(canvas: HTMLCanvasElement) {
   return colors;
 }
 
+/** 찬반 이슈의 별빛. 태그 색(청록, 주황, 노랑, 모래, 회색)과 찬반·좌우의 색을 피해 푸른 기가 도는 흰빛으로 둔다. */
+export const ISSUE_TONE = new Color("#e6efff").convertLinearToSRGB();
+/** 별의 종류. bundle 속성으로 넘긴다. */
+export const STAR = { post: 0, group: 1, issue: 2 };
+
 /**
  * 글 하나는 밝은 별 하나와 그 주변의 성단이다. 카메라를 향한 삼각형 두 개만 쓰고
- * 원근과 공감 수를 적용한 지름, 첫 태그 색과 묶음 여부를 한 번에 넘긴다.
+ * 원근과 공감 수를 적용한 지름, 첫 태그 색과 별의 종류를 한 번에 넘긴다.
+ * 묶음은 가는 고리를 두르고, 찬반 이슈는 빛줄기가 길고 대각선으로도 뻗는다. 어느 것도 면이 있는 행성처럼 그리지 않는다.
  */
 export function issueStars(count: number) {
   const geometry = new PlaneGeometry(2, 2);
@@ -46,10 +52,14 @@ export function issueStars(count: number) {
       void main() {
         float r = length(offset);
         float px = fwidth(r);
-        float twin = group * (1. - smoothstep(.035,.035 + px,abs(r - 1.18)));
+        float issue = step(1.5, group);
+        float twin = step(.5, group) * (1. - issue) * (1. - smoothstep(.035,.035 + px,abs(r - 1.18)));
         float core = 1. - smoothstep(.5 - .5 * px,.5 + .5 * px,r);
         float halo = exp(-.68 * r*r);
         float ray = exp(-15. * min(abs(offset.x), abs(offset.y)) - r);
+        vec2 slant = vec2(offset.x + offset.y, offset.x - offset.y) * .7071;
+        float spike = exp(-11. * min(abs(offset.x), abs(offset.y)) - .36 * r) + .7 * exp(-15. * min(abs(slant.x), abs(slant.y)) - .8 * r);
+        ray = max(ray, issue * spike * (1. - smoothstep(2.3, 3.5, max(abs(offset.x), abs(offset.y)))));
         vec3 color = mix(tint, vec3(1.), .76 * exp(-13. * r*r));
         float opacity = max(core, twin);
         gl_FragColor = vec4(color, opacity + (1. - opacity) * (.51 * halo + .63 * ray));

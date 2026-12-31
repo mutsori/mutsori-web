@@ -1,5 +1,5 @@
 import { Schema, type Node } from "prosemirror-model";
-import { safeHref } from "./safe-href";
+import { safeHref } from "./safe-href.ts";
 
 /**
  * 게시판 본문의 스키마. 문단, 굵게, 기울임, 목록, 인용, 링크, 줄바꿈만 있다.

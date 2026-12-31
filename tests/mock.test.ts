@@ -11,8 +11,11 @@ vi.mock("next/headers", () => ({
   }),
 }));
 import { DISTRICTS } from "@/entities/district/model";
-import { isBoardId } from "@/entities/board/model";
-import { demoLogin, hideItem, leave, likePost, me, myBoard, postList, postThread, removeComment, removePost, residence, results as liveResults, saveDemographics, saveLeaning, voice, writeComment, writePost } from "@mock/api";
+import { isBoardId, type Graph } from "@/entities/board/model";
+import { arrange } from "@/features/board-galaxy/layout";
+import { connect } from "@/features/board-galaxy/links";
+import { meaningOf } from "@/features/board-galaxy/published";
+import { demoLogin, hideItem, leave, likePost, me, myBoard, postGraph, postList, postThread, removeComment, removePost, residence, results as liveResults, saveDemographics, saveLeaning, voice, writeComment, writePost } from "@mock/api";
 import { getIssue, getResults, getTrend, listIssues, survey } from "@mock/data";
 
 const post = (body: unknown) => new Request("http://localhost/api", { method: "POST", body: JSON.stringify(body) });
@@ -105,4 +108,19 @@ it("가상 게시판은 쪽을 넘기고, 가입을 마친 계정의 글, 공감
   expect(my).toMatchObject({ hiddenPosts: [first.posts[0].id], post: { mine: true, liked: true } });
   await removePost(post({}), at(id));
   expect((await postThread(post({}), at(id))).status).toBe(404);
+});
+
+it("가상 그래프는 벡터 없이 글만 주고, 화면은 태그와 제목의 글자로 자리와 선을 정한다", async () => {
+  const graph: Graph = await (await postGraph(new Request("http://localhost/api/board/graph?size=phone&tag="))).json();
+  expect(Object.keys(graph).sort()).toEqual(["colored", "nodes", "read"]);
+  expect(graph.nodes.length).toBeGreaterThan(3);
+  expect(Object.keys(graph.nodes[0]).sort()).toEqual(["id", "likes", "tags", "title"]);
+  // 가까운 쌍이 없으면 뜻을 묻는 함수도 없고, 그때 자리와 선은 전과 같은 방법으로 나온다.
+  const meaning = meaningOf(graph);
+  expect(meaning).toBeUndefined();
+  const spots = arrange(graph.nodes, undefined, meaning);
+  expect(spots.size).toBe(graph.nodes.length);
+  const edges = connect(graph.nodes.map((node) => ({ node, world: { distanceToSquared: () => 1, x: 0, z: 0 } as never })), null, meaning);
+  expect(edges.length).toBeGreaterThan(0);
+  expect(edges.every((edge) => edge.a.node.tags.includes(edge.tag) && edge.b.node.tags.includes(edge.tag))).toBe(true);
 });

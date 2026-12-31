@@ -24,6 +24,7 @@ const Form = styled.form`
 const Guide = styled(Box)`
   font-size:var(--text-sm); line-height:1.6;
   ul { margin:var(--space-1) 0 0; padding-left:var(--space-5) }
+  a { text-decoration:underline }
 `;
 const count = (text: string) => [...text.replace(/\s+/g, " ").trim()].length;
 
@@ -120,6 +121,7 @@ export function PostForm({ post }: { post?: Post }) {
           <ul>
             <li>정당이나 정치인의 지지도를 묻는 글, 개인정보, 욕설은 올릴 수 없어요.</li>
             <li>이름은 보이지 않아요. 다만 글은 서버에서 내 계정과 이어져 저장돼요.</li>
+            <li>비슷한 글을 찾고 은하에서 가까이 놓으려고, 글을 올리면 제목과 본문을 구글의 AI(Gemini)로 보내요. 구글이 제품 개선에 쓰거나 사람이 읽을 수 있어요. <a href="/privacy" target="_blank" rel="noopener">자세히 보기</a></li>
           </ul>
         </Guide>
         <div>
