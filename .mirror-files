@@ -84,6 +84,7 @@ public/neighborhoods.json
 public/notices.txt
 public/roads.json
 src/_app/analytics.tsx
+src/_app/disclaimer.tsx
 src/_app/error-page.tsx
 src/_app/feed.ts
 src/_app/globals.css

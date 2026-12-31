@@ -7,13 +7,14 @@ import "@fontsource/ibm-plex-sans-kr/700.css";
 import "./globals.css";
 import { configureServerStyles, stylisPluginRSC } from "styled-components";
 import { Analytics } from "./analytics";
+import { Disclaimer } from "./disclaimer";
 import { Registry } from "./registry";
 import { DemoBar, Footer, PageColumn, Shell, Skip } from "./shell";
 import { waitForResult } from "@/entities/leaning";
 import { KeptVoices } from "@/features/voice";
 import { Toaster } from "@/shared/ui";
 import { MobileHeader, Sidebar, type NavIssue } from "@/widgets/navigation";
-import { DISCLAIMER, FEED, GA_ID, IS_DEMO, SEARCHABLE, SITE_NAME, SITE_URL } from "@/shared/config";
+import { FEED, GA_ID, IS_DEMO, SEARCHABLE, SITE_NAME, SITE_URL } from "@/shared/config";
 import { issueTitles } from "@/shared/api/index.server";
 
 // 서버 컴포넌트의 스타일은 요소 바로 앞 <style>로 나간다. 그 태그가 :first-child나 + 선택자를 어긋나게 하지 않도록 한다.
@@ -81,7 +82,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <main id="main">{children}</main>
               <Footer>
                 <div>
-                  <p>{DISCLAIMER}</p>
+                  <Disclaimer />
                   <Link href="/about">뭇소리 소개</Link>
                   <Link href="/privacy">개인정보 처리 안내</Link>
                 </div>
