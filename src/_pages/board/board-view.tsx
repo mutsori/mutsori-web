@@ -2,7 +2,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import styled from "styled-components";
-import { COLORED_TAGS, ISSUE_LIKES, isBoardId, isSort, normalizeTag, readPage, type PostPage, type Sort } from "@/entities/board";
+import { COLORED_TAGS, isBoardId, isSort, normalizeTag, readPage, type PostPage, type Sort } from "@/entities/board";
 import { Galaxy, galaxyFolded, nodeHref, useGalaxyFold, type Published } from "@/features/board-galaxy";
 import type { Inline } from "@/features/board-thread";
 import { ButtonLink, media, Sub } from "@/shared/ui";
@@ -139,7 +139,7 @@ export function BoardView({ published, rendered, tags, sort, tag, page, open }: 
   return (
     <Frame>
       <Head><h1>이슈 게시판</h1><ButtonLink data-variant="solid" href="/board/new">이슈 꺼내기</ButtonLink></Head>
-      <Sub style={{ marginTop: 8 }}>다뤘으면 하는 이슈를 꺼내 주세요. {ISSUE_LIKES}명이 공감하면 찬반 이슈로 올릴지 검토해요. 이름은 보이지 않아요.</Sub>
+      <Sub style={{ marginTop: 8 }}>다뤘으면 하는 이슈를 꺼내 주세요. AI가 비슷한 글을 찾고, 공감이 모이면 찬반 이슈로 올려요. 이름은 보이지 않아요.</Sub>
       <Filters>
         <div data-chips role="group" aria-label="태그로 보기">
           {chips.length > 0 && <button type="button" aria-pressed={!tag} onClick={() => go(sort, "", true)}>전체</button>}
