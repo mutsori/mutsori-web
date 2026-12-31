@@ -2,7 +2,7 @@
 import { useState } from "react";
 import styled from "styled-components";
 import { refreshResults } from "@/entities/issue";
-import { BAND_NAMES, DiagnosisMark, FieldScoreList, hue, hueColor } from "@/entities/leaning";
+import { BAND_NAMES, DiagnosisMark, FieldScoreList, forgetResult, hue, hueColor } from "@/entities/leaning";
 import { HoldNotice, useMe } from "@/entities/me";
 import { forgetChoice } from "@/features/voice";
 import { send } from "@/shared/api";
@@ -46,6 +46,8 @@ export function Account() {
     setBusy(true);
     const result = await send<{ next?: string } | null>(method, url, body);
     if (result.error !== undefined) { setBusy(false); return setError({ at, text: result.error }); }
+    // 성향이나 계정을 지우면 이 브라우저에 남긴 진단 결과도 지운다. 로그아웃은 그대로 둔다.
+    if (method === "DELETE") forgetResult();
     if (leave) {
       // 로그아웃하거나 탈퇴하면 이어서 내려고 남겨 둔 선택도 지운다.
       forgetChoice();

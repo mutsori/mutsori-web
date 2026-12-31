@@ -1,18 +1,21 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import styled from "styled-components";
 import { refreshResults } from "@/entities/issue";
-import { describeResult, DiagnosisMark, FieldScoreList, FIELDS, scoreAnswers, type Answer, type Band } from "@/entities/leaning";
+import {
+  decodeResult, describeResult, DiagnosisMark, draftKey, encodeResult, FieldScoreList, FIELDS, forgetResult, keepResult, readResult, scoreAnswers, WAIT,
+  type Answer, type Band, type SavedResult,
+} from "@/entities/leaning";
 import { useMe } from "@/entities/me";
 import { send, type Survey } from "@/shared/api";
 import { TOPICS } from "@/shared/config";
-import { Box, Button, ButtonLink, Checkbox, Disclosure, ErrorText, Stack, Sub, TextLink, toast, WaitText } from "@/shared/ui";
+import { Box, Button, ButtonLink, Checkbox, Disclosure, ErrorText, Stack, Sub, TextButton, TextLink, toast, WaitText } from "@/shared/ui";
 import { QuestionStep } from "./question";
-import { Compared, Cover } from "./result-card";
+import { Compared, Cover, waiting } from "./result-card";
 import { skipped } from "./review";
 import { ShareDialog } from "./share-dialog";
-import { compareKey, readBand, rememberFriend, surveyTitle } from "./sharing";
+import { compareKey, readBand, rememberFriend, resultPath, surveyTitle } from "./sharing";
 import { strayTap } from "./tap-guard";
 
 const FieldNames = styled.ul`
@@ -37,35 +40,104 @@ function Detail({ children }: { children: string }) {
 const BadgeTitle = styled.h2`
   display:flex; gap:6px; align-items:center;
 `;
+const Start = styled(Stack)`${waiting}`;
+const Kept = styled.div`
+  display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-1) var(--space-4);
+`;
 
 type Draft = { step: number; answers: Answer[]; review?: number[] };
 const START: Draft = { step: -1, answers: [] };
 /** 고른 답을 눈으로 확인할 시간. 움직임을 줄인 설정에서도 그대로 둔다. */
 const SHOW_MS = 400;
-/** 로그인하러 다녀와도 답이 남도록 이 탭에만 잠시 둔다. 문항이 바뀌면 옛 답은 쓰지 않는다. */
-const key = (version: number) => `mutsori-leaning-${version}`;
+/** 진행 중인 답은 이 탭에만 둔다. 문항이 바뀌면 옛 답은 쓰지 않는다. 전체 판정이 나오면 이 브라우저에 남기고 여기서는 지운다. */
 const store = (version: number, draft: Draft | null) => {
-  try { if (draft) sessionStorage.setItem(key(version), JSON.stringify(draft)); else sessionStorage.removeItem(key(version)); } catch { /* 저장할 수 없어도 설문은 이어진다 */ }
+  try { if (draft) sessionStorage.setItem(draftKey(version), JSON.stringify(draft)); else sessionStorage.removeItem(draftKey(version)); } catch { /* 저장할 수 없어도 설문은 이어진다 */ }
 };
+const isAnswer = (value: unknown) => value === null || (Number.isInteger(value) && Math.abs(value as number) <= 2);
+function readDraft(version: number, count: number): Draft {
+  try {
+    const draft: Partial<Draft> | null = JSON.parse(sessionStorage.getItem(draftKey(version)) ?? "null");
+    const within = (step: unknown) => Number.isInteger(step) && (step as number) >= 0 && (step as number) < count;
+    if (draft && (draft.step === -1 || draft.step === count || within(draft.step))
+      && Array.isArray(draft.answers) && draft.answers.length <= count && draft.answers.every(isAnswer)
+      && (draft.review === undefined || (Array.isArray(draft.review) && draft.review.length > 0 && draft.review.length <= count && draft.review.every(within)))) {
+      return draft as Draft;
+    }
+  } catch { /* 저장된 답이 없으면 처음부터 */ }
+  return START;
+}
+/** 주소의 # 뒤만 바꾼다. 물음표 뒤는 그대로 두고 방문 기록을 늘리지 않는다. */
+function address(code?: string) {
+  const next = location.pathname + location.search + (code ? "#" + code : "");
+  if (next !== location.pathname + location.search + location.hash) history.replaceState(null, "", next);
+}
+/** stored가 false면 이 브라우저에 남기지 못해 이 탭에서만 보인다. */
+type Mine = SavedResult & { stored: boolean };
 
 export function LeaningSurvey({ version, questions, back }: Survey & { back?: string }) {
+  const router = useRouter();
   const [{ step, answers, review }, setDraft] = useState(START);
   const [friend, setFriend] = useState<Band>();
+  /** 이 브라우저에 남긴 결과. 처음 화면에서 다시 진단하려는 동안에는 비운다. */
+  const [mine, setMine] = useState<Mine>();
+  const [leaving, setLeaving] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const changedAt = useRef(0);
   /* 예약된 넘김이 그사이 바뀐 답을 옛 값으로 덮지 않도록 가장 최근 답을 따로 든다. */
   const latest = useRef(START);
+  const shown = useRef<string>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => {
-    try {
-      const other = readBand(sessionStorage.getItem(compareKey) ?? "");
-      setFriend(other);
-      const saved = sessionStorage.getItem(key(version));
-      if (saved) latest.current = JSON.parse(saved);
-      if (other && latest.current.step < 0) latest.current = { step: 0, answers: [] };
-      setDraft(latest.current);
-    } catch { /* 저장된 답이 없으면 처음부터 */ }
-    return () => clearTimeout(timer.current);
+  const show = (result?: Mine) => {
+    shown.current = result?.code;
+    setMine(result);
+  };
+  /** 전체 판정이 나왔으면 이 브라우저에 남긴다. */
+  const settle = (done: Answer[]): Mine | undefined => {
+    const { band, fields } = scoreAnswers(done, questions, version);
+    if (!band) return undefined;
+    const result = { version, band, fields };
+    const code = encodeResult(result);
+    return { code, result, answers: done, stored: keepResult(code, done) };
+  };
+  // 저장된 결과는 서버가 모르므로 첫 화면을 그리기 직전에 읽는다.
+  useLayoutEffect(() => {
+    delete document.documentElement.dataset[WAIT];
+    let other: Band | undefined;
+    try { other = readBand(sessionStorage.getItem(compareKey) ?? ""); } catch { /* 비교 없이 진단한다. */ }
+    let draft = readDraft(version, questions.length);
+    const saved = readResult({ version, questions });
+    let result = saved && { ...saved, stored: true };
+    if (draft.step >= questions.length) {
+      const done = settle(draft.answers);
+      if (done) {
+        if (done.stored) store(version, null);
+        result = done;
+        draft = START;
+      }
+    }
+    /** 주소의 코드가 이 브라우저의 결과와 다르면 받은 링크로 보고 결과 링크 화면으로 넘긴다. */
+    const arrive = () => {
+      const code = location.hash.slice(1);
+      const linked = decodeResult(code, version);
+      if (linked && code !== shown.current) {
+        setLeaving(true);
+        router.replace(`${resultPath(linked.band)}#${code}`);
+        return true;
+      }
+      if (shown.current && latest.current.step < 0) address(shown.current);
+      return false;
+    };
+    setFriend(other);
+    if (other && draft.step < 0 && !result) draft = { step: 0, answers: [] };
+    latest.current = draft;
+    setDraft(draft);
+    show(result);
+    arrive();
+    addEventListener("hashchange", arrive);
+    return () => {
+      removeEventListener("hashchange", arrive);
+      clearTimeout(timer.current);
+    };
   }, [version]);
   const save = (next: Draft) => {
     latest.current = next;
@@ -78,17 +150,32 @@ export function LeaningSurvey({ version, questions, back }: Survey & { back?: st
   };
   const update = (next: Draft) => {
     pause();
+    const done = next.step >= questions.length ? settle(next.answers) : undefined;
     if (next.step < 0) {
       setFriend(undefined);
       rememberFriend();
     }
-    save(next);
+    if (done || next.step < 0) {
+      show(done);
+      address(done?.code);
+    }
+    latest.current = done ? START : next;
+    setDraft(latest.current);
+    store(version, done?.stored ? null : next);
     requestAnimationFrame(() => { heading.current?.focus(); window.scrollTo(0, 0); });
   };
+  const erase = () => {
+    forgetResult();
+    store(version, null);
+    update(START);
+    toast("이 기기에서 결과를 지웠어요");
+  };
 
-  if (step < 0) {
+  if (leaving) return null;
+
+  if (step < 0 && !mine) {
     return (
-      <Stack>
+      <Start>
         <Cover>
           <Intro ref={heading} tabIndex={-1}>{surveyTitle}</Intro>
           <p>{FIELDS.length}개 분야 · {questions.length}문항 · 약 5분</p>
@@ -108,11 +195,11 @@ export function LeaningSurvey({ version, questions, back }: Survey & { back?: st
           <Sub>진보층과 보수층의 답이 갈린 국내 여론조사를 참고했어요. 검증을 마친 심리 검사는 아니에요.</Sub>
           {!back && <TextLink href="/me">프로필에서 성향 직접 고르기</TextLink>}
         </div>
-      </Stack>
+      </Start>
     );
   }
 
-  if (step < questions.length) {
+  if (step >= 0 && step < questions.length) {
     const index = review ? review.indexOf(step) : step;
     const count = review?.length ?? questions.length;
     const finish = () => update({ step: questions.length, answers });
@@ -135,8 +222,10 @@ export function LeaningSurvey({ version, questions, back }: Survey & { back?: st
       }} />;
   }
 
-  const { band, fields } = scoreAnswers(answers, questions, version);
-  const { title, detail } = describeResult(band, fields, version);
+  // 남긴 결과는 그 결과가 나온 버전의 기준으로 읽는다. 답이 부족한 결과는 남기지 않아 이 탭의 답으로 그린다.
+  const kept = step < 0 ? mine : undefined;
+  const { version: edition, band, fields } = kept?.result ?? { version, ...scoreAnswers(answers, questions, version) };
+  const { title, detail } = describeResult(band, fields, edition);
   const missing = skipped(answers, questions, fields);
   return (
     <Stack>
@@ -148,14 +237,18 @@ export function LeaningSurvey({ version, questions, back }: Survey & { back?: st
       {!band && <Cover><Intro ref={heading} tabIndex={-1}>{title}</Intro><Sub>{detail}</Sub></Cover>}
       {band ? <Summary><Detail>{detail}</Detail></Summary> :
         <Button type="button" data-variant="solid" onClick={() => update({ step: missing[0], answers, review: missing })}>부족한 분야만 다시 보기</Button>}
-      <ShareDialog band={band} />
+      <ShareDialog band={band} code={kept?.code} />
       <section>
         <h2>분야별 성향</h2>
         <Sub>분야를 누르면 관련 이슈가 있는지 볼 수 있어요.</Sub>
-        <FieldScoreList version={version} fields={fields} />
+        <FieldScoreList version={edition} fields={fields} />
       </section>
-      {band && <Save back={back} version={version} answers={answers} />}
-      <Button type="button" style={{ alignSelf: "flex-start" }} onClick={() => update(START)}>다시 진단하기</Button>
+      {kept?.answers && <Save back={back} version={version} answers={kept.answers} />}
+      {kept && !kept.answers && <Sub>{edition !== version && "문항이 바뀌었어요. "}다시 진단하면 프로필에 저장할 수 있어요.</Sub>}
+      <Kept>
+        <Button type="button" onClick={() => update(START)}>다시 진단하기</Button>
+        {kept?.stored && <TextButton type="button" onClick={erase}>이 기기에서 결과 지우기</TextButton>}
+      </Kept>
     </Stack>
   );
 }

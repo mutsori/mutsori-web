@@ -161,7 +161,7 @@ export function ThreadView({ id, rendered, inline, embedded }: { id: string; ren
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 20.5 4.3 13a5 5 0 0 1 7-7.1l.7.7.7-.7a5 5 0 0 1 7 7.1z" /></svg>
                 공감 {post.likes.toLocaleString("ko-KR")}
               </Button>
-              {/* 묶인 글은 원글이 아니라 묶음의 공감으로 세므로 남은 수를 묶음에서만 보인다. */}
+              {/* 묶인 글은 원글이 아니라 묶음의 공감으로 세므로 이 안내를 묶음에서만 보인다. */}
               {!embedded && (issue || !joined) && <IssuePath issue={issue} />}
             </div>
             {embedded ? (
