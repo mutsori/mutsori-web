@@ -65,7 +65,7 @@ export default function GalaxyCanvas({ issues, nodes, colored, meaning, mode, ac
   return (
     <>
       <Canvas ref={ref} tabIndex={unavailable ? -1 : 0} aria-hidden={unavailable} role="button" aria-label={label} aria-describedby="galaxy-help" />
-      <SrOnly id="galaxy-help">{issues ? "밝은 별 하나가 찬반 이슈 하나예요. 선은 비슷한 주제를 이어요. 방향키로 고르고 Enter로 열어요." : "밝은 별 하나가 찬반 이슈나 글 하나예요. 글은 크기가 공감 수, 색이 첫 태그예요. 빛줄기가 긴 흰 별은 찬반 이슈예요. 선은 비슷한 주제를 이어요. 방향키로 고르고 Enter로 열어요. 모든 글은 아래 목록에서도 읽을 수 있어요."}</SrOnly>
+      <SrOnly id="galaxy-help">{issues ? "밝은 별 하나가 찬반 이슈 하나예요. 선은 비슷한 주제를 이어요. 방향키로 고르고 Enter로 열어요." : "밝은 별 하나가 찬반 이슈나 글 하나예요. 글은 크기가 공감 수, 색이 첫 태그예요. 빛줄기가 긴 별은 찬반 이슈예요. 선은 비슷한 주제를 이어요. 방향키로 고르고 Enter로 열어요. 모든 글은 아래 목록에서도 읽을 수 있어요."}</SrOnly>
       <Overlay ref={overlay} aria-hidden="true" hidden={unavailable} />
       {unavailable ? <div data-note><p>이 기기에서는 그래프를 볼 수 없어요. {issues ? "이슈는" : "글은"} 목록에서 볼 수 있어요.</p></div> : <Zoom>
         <button type="button" aria-label="축소" title="축소" onClick={() => engine.current?.zoomBy(1 / 1.35)}>{icon("M5 12h14")}</button>

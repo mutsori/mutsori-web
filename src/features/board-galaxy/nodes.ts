@@ -16,8 +16,13 @@ export function tagColors(canvas: HTMLCanvasElement) {
   return colors;
 }
 
-/** 찬반 이슈의 별빛. 태그 색(청록, 주황, 노랑, 모래, 회색)과 찬반·좌우의 색을 피해 푸른 기가 도는 흰빛으로 둔다. */
+/** 찬반 이슈끼리 모이는 성단의 빛. */
 export const ISSUE_TONE = new Color("#e6efff").convertLinearToSRGB();
+/**
+ * 찬반 이슈의 별빛. 모두 흰 별로 보이되 온기만 조금씩 다르고, 공개한 차례대로 돌아가며 쓴다.
+ * 이슈의 내용과 상관없다. 태그 색이나 정당·찬반의 색으로 읽히지 않게 짙게 하지 않는다.
+ */
+export const ISSUE_TONES = ["#fff3e0", "#dce9ff", "#ffe9df", "#f4f6ff"].map((hex) => new Color(hex).convertLinearToSRGB());
 /** 별의 종류. bundle 속성으로 넘긴다. */
 export const STAR = { post: 0, group: 1, issue: 2 };
 
