@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { survey } from "@/shared/api/index.server";
 import { SharedResult } from "./result-card";
 import { resultPath, resultTitle, sharedBand, type ResultProps } from "./sharing";
 
@@ -16,5 +17,7 @@ export async function resultMetadata(props: ResultProps): Promise<Metadata> {
 }
 
 export async function ResultPage(props: ResultProps) {
-  return <SharedResult band={await sharedBand(props)} />;
+  const band = await sharedBand(props);
+  // 분야별 성향은 주소의 # 뒤에만 있어 서버로 오지 않는다. 브라우저가 읽어 덧붙인다.
+  return <SharedResult band={band} version={(await survey()).version} />;
 }

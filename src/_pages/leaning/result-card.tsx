@@ -1,10 +1,20 @@
 "use client";
-import { useId, type ReactNode } from "react";
-import styled from "styled-components";
-import { BAND_NAMES, BANDS, hue, hueColor, type Band } from "@/entities/leaning";
+import { useId, useLayoutEffect, useState, type ReactNode } from "react";
+import styled, { css } from "styled-components";
+import { BAND_NAMES, BANDS, decodeResult, describeResult, FieldScoreList, hue, hueColor, WAIT, type Band } from "@/entities/leaning";
 import { ButtonLink, Narrow, Stack, Sub } from "@/shared/ui";
 import { Listener } from "./listener";
 import { rememberFriend } from "./sharing";
+
+/** 주소와 브라우저의 값을 읽기 전까지 바뀔 자리를 가린다. 읽지 못해도 4초 뒤에는 보인다. */
+export const waiting = css`
+  html[data-${WAIT}] & { animation:leaning-wait 4s step-end }
+  @keyframes leaning-wait { from, to { visibility:hidden } }
+`;
+const Title = styled.h1`
+  font-size:var(--text-lg);
+  ${waiting}
+`;
 
 const Sheet = styled.div`
   display:flex; align-items:center; justify-content:space-evenly; gap:var(--space-2);
@@ -59,15 +69,32 @@ export function Compared({ own, friend }: { own: Band; friend: Band }) {
   </Pair>;
 }
 
-export function SharedResult({ band }: { band: Band }) {
+/** 경로는 전체 판정만 정한다. # 뒤의 코드가 그 판정과 맞으면 분야별 성향을 덧붙이고, 아니면 전체 판정만 보인다. */
+export function SharedResult({ band, version }: { band: Band; version: number }) {
+  const [code, setCode] = useState("");
+  useLayoutEffect(() => {
+    const read = () => setCode(location.hash.slice(1));
+    read();
+    delete document.documentElement.dataset[WAIT];
+    addEventListener("hashchange", read);
+    return () => removeEventListener("hashchange", read);
+  }, []);
+  const linked = decodeResult(code, version);
+  const result = linked?.band === band ? linked : undefined;
   return <Narrow data-survey>
     <Stack>
-      <Cover band={band}><h1 style={{ fontSize: "var(--text-lg)" }}>친구의 정치 성향</h1></Cover>
+      {/* 본인이 다른 기기에서 열 수도 있어 자세한 결과에는 친구라고 적지 않는다. */}
+      <Cover band={band}><Title>{result ? "공유된 정치 성향" : "친구의 정치 성향"}</Title></Cover>
       <div style={{ textAlign: "center" }}>
         <h2>우리 둘은 같은 쪽일까요?</h2>
         <Sub>30문항 · 약 5분 · 로그인 없이 비교해요.</Sub>
       </div>
       <ButtonLink data-wide data-variant="solid" href="/leaning" onClick={() => rememberFriend(band)}>나도 해 보기</ButtonLink>
+      {result && <section>
+        <h2>분야별 성향</h2>
+        <Sub>{describeResult(band, result.fields, result.version).detail}</Sub>
+        <FieldScoreList version={result.version} fields={result.fields} />
+      </section>}
     </Stack>
   </Narrow>;
 }

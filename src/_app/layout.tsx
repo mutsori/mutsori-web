@@ -9,6 +9,7 @@ import { configureServerStyles, stylisPluginRSC } from "styled-components";
 import { Analytics } from "./analytics";
 import { Registry } from "./registry";
 import { DemoBar, Footer, PageColumn, Shell, Skip } from "./shell";
+import { waitForResult } from "@/entities/leaning";
 import { KeptVoices } from "@/features/voice";
 import { Toaster } from "@/shared/ui";
 import { MobileHeader, Sidebar, type NavIssue } from "@/widgets/navigation";
@@ -42,7 +43,7 @@ export const viewport: Viewport = {
   ],
 };
 
-// 저장한 모드를 첫 페인트 전에 적용한다. 시스템 모드에서는 CSS가 OS를 따라간다.
+// 저장한 모드를 첫 페인트 전에 적용한다. 진단 화면은 남긴 결과를 읽기 전까지 첫 화면을 가린다(waitForResult). 시스템 모드에서는 CSS가 OS를 따라간다.
 const appearance = `(() => {
   const root = document.documentElement;
   try {
@@ -69,7 +70,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="ko" suppressHydrationWarning>
       <body>
-        <script dangerouslySetInnerHTML={{ __html: appearance }} />
+        <script dangerouslySetInnerHTML={{ __html: appearance + waitForResult }} />
         <Registry>
           <Skip href="#main">본문으로 건너뛰기</Skip>
           {IS_DEMO && <DemoBar>시험판의 성향과 의견 수치는 가상이에요.</DemoBar>}

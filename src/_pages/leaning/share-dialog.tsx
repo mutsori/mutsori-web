@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import styled from "styled-components";
 import type { Band } from "@/entities/leaning";
-import { Button, Input, Modal, Segments, Sub, TextButton } from "@/shared/ui";
-import { resultPath, resultTitle, surveyTitle } from "./sharing";
+import { Button, Checkbox, Input, Modal, Segments, Sub, TextButton } from "@/shared/ui";
+import { resultPath, resultTitle, shareUrl, surveyTitle } from "./sharing";
 
 const Choices = styled(Segments)`
   button { padding:0 2px; font-size:var(--text-sm) }
@@ -13,13 +13,16 @@ const Preview = styled.div`
   img { align-self:center; width:100%; height:auto; border-radius:var(--radius-panel); -webkit-touch-callout:default }
   img[data-story] { width:min(100%, 24dvh, 218px) }
   output { color:var(--sub); min-height:1.5em; font-size:var(--text-sm) }
-  p { user-select:all }
+  p { user-select:all; overflow-wrap:anywhere }
+  label { justify-content:center; text-align:left }
 `;
 
 type Mode = "link" | "story" | "survey";
 
-export function ShareDialog({ band }: { band: Band | null }) {
+/** code는 분야별 성향을 담은 값이다. 주소의 # 뒤에만 붙이고 그림 주소에는 넣지 않는다. */
+export function ShareDialog({ band, code }: { band: Band | null; code?: string }) {
   const [mode, choose] = useState<Mode | null>(null);
+  const [detailed, setDetailed] = useState(true);
   const trigger = useRef<HTMLButtonElement>(null);
   return <>
     <Button ref={trigger} type="button" data-variant={band ? "solid" : undefined}
@@ -38,16 +41,17 @@ export function ShareDialog({ band }: { band: Band | null }) {
         <button type="button" aria-pressed={mode === "story"} onClick={() => choose("story")}>스토리 이미지</button>
         <button type="button" aria-pressed={mode === "survey"} onClick={() => choose("survey")}>진단만</button>
       </Choices>}
-      {mode && <SharePreview key={mode} band={mode === "survey" ? null : band} mode={mode} />}
+      {mode && <SharePreview key={mode} band={mode === "survey" ? null : band} mode={mode}
+        code={detailed ? code : undefined} toggle={code ? () => setDetailed(!detailed) : undefined} />}
     </Modal>
   </>;
 }
 
-function SharePreview({ mode, band }: { mode: Mode; band: Band | null }) {
+function SharePreview({ mode, band, code, toggle }: { mode: Mode; band: Band | null; code?: string; toggle?: () => void }) {
   const story = mode === "story";
   const native = typeof navigator.share === "function";
   const path = band ? resultPath(band) : "/leaning";
-  const url = new URL(path, location.origin).href;
+  const url = shareUrl(location.origin, band, code);
   const title = band ? resultTitle(band) : surveyTitle;
   const src = path + (story ? "/story.png" : "/og.png");
   const [file, setFile] = useState<File | null>();
@@ -99,8 +103,9 @@ function SharePreview({ mode, band }: { mode: Mode; band: Band | null }) {
       <img src={src} data-story={story || undefined} width={story ? 1080 : 1200} height={story ? 1920 : 630}
         alt={title} onLoad={() => setReady(true)} onError={() => setFailed(true)} />}
     <div>
-      <b>{band ? "전체 성향만 보여요." : "내 결과는 보내지 않아요."}</b>
+      <b>{!band ? "내 결과는 보내지 않아요." : story ? "그림에는 전체 성향만 보여요." : code ? "링크를 열면 분야별 성향도 보여요." : "전체 성향만 보여요."}</b>
       {story && <Sub>그림을 길게 눌러 저장할 수도 있어요.</Sub>}
+      {band && toggle && <Checkbox checked={!!code} onChange={toggle}>{story ? "스티커 주소에 분야별 성향도 담기" : "분야별 성향도 담기"}</Checkbox>}
       <Sub>{url}</Sub>
     </div>
     <Button type="button" data-variant="solid" disabled={preparing || (!ready && !!band)} onClick={share}>

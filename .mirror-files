@@ -168,6 +168,8 @@ src/entities/leaning/badges.tsx
 src/entities/leaning/field-scores.tsx
 src/entities/leaning/index.ts
 src/entities/leaning/model.ts
+src/entities/leaning/result-code.ts
+src/entities/leaning/saved-result.ts
 src/entities/me/gate.ts
 src/entities/me/hold-notice.tsx
 src/entities/me/index.ts

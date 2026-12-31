@@ -10,6 +10,10 @@ export async function sharedBand({ params }: ResultProps) {
   return readBand((await params).code) ?? notFound();
 }
 
+/** 공유할 주소. 분야별 성향은 서버로 가지 않게 # 뒤에 둔다. code가 없으면 전체 판정만 담긴 다섯 주소 중 하나다. */
+export const shareUrl = (origin: string, band: Band | null, code?: string) =>
+  origin + (band ? resultPath(band) + (code ? "#" + code : "") : "/leaning");
+
 export const surveyTitle = "내 정치 성향은 어디쯤일까요?";
 export const resultTitle = (band: Band) => `내 정치 성향은 ${BAND_NAMES[band]}에 가까워요`;
 export const compareKey = "mutsori-compare";
