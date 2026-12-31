@@ -162,7 +162,7 @@ export function ThreadView({ id, rendered, inline, embedded }: { id: string; ren
                 공감 {post.likes.toLocaleString("ko-KR")}
               </Button>
               {/* 묶인 글은 원글이 아니라 묶음의 공감으로 세므로 남은 수를 묶음에서만 보인다. */}
-              {!embedded && (issue || !joined) && <IssuePath likes={post.likes} issue={issue} />}
+              {!embedded && (issue || !joined) && <IssuePath issue={issue} />}
             </div>
             {embedded ? (
               <Disclosure>

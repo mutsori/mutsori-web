@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import styled from "styled-components";
-import { ISSUE_LIKES, STANCES, type Stance } from "./model";
+import { STANCES, type Stance } from "./model";
 
 const MINUTE = 60_000;
 const tick = (run: () => void) => { const timer = setInterval(run, MINUTE); return () => clearInterval(timer); };
@@ -29,11 +29,10 @@ const Path = styled.p`
   color:var(--sub); font-size:var(--text-sm);
   a { display:inline-flex; align-items:center; min-height:var(--tap); color:var(--ink); font-weight:700; text-underline-offset:3px }
 `;
-/** 이 글이 찬반 이슈가 되기까지. 공개 이슈가 되었으면 그 이슈로 보낸다. */
-export function IssuePath({ likes, issue }: { likes: number; issue?: string }) {
+/** 이 글이 찬반 이슈가 되기까지. 공개 이슈가 되었으면 그 이슈로 보낸다. 기준이 되는 공감 수는 화면에 적지 않는다. */
+export function IssuePath({ issue }: { issue?: string }) {
   if (issue) return <Path data-issue>찬반 이슈가 됐어요. <Link href={`/issues/${issue}`} prefetch={false}>목소리 내러 가기</Link></Path>;
-  const left = ISSUE_LIKES - likes;
-  return <Path data-issue>{left > 0 ? `${left}명 더 공감하면 찬반 이슈로 올릴지 검토해요.` : "공감이 모여 찬반 이슈로 올릴지 검토하고 있어요."}</Path>;
+  return <Path data-issue>공감이 모이면 찬반 이슈로 올려요.</Path>;
 }
 
 /** 화면에는 보이지 않고 화면 낭독기만 읽는 글. */

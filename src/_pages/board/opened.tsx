@@ -56,7 +56,7 @@ export function OpenedGroup({ id, inline }: { id: string; inline: Inline }) {
             <h2>{group.question}</h2>
             <p><b>공감 {group.likes.toLocaleString("ko-KR")}명</b> · 원글 {group.posts.length}개</p>
             <Sub>비슷한 글이 모인 이슈 티켓이에요. 여러 글에 공감해도 한 번만 세요.</Sub>
-            <IssuePath likes={group.likes} issue={group.issue} />
+            <IssuePath issue={group.issue} />
           </Head>
           {group.posts.map((post) => <OpenedThread key={post} id={post} inline={inline} embedded />)}
         </>
