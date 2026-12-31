@@ -78,6 +78,7 @@ notices/OhmyNews-MIT.txt
 notices/README.md
 package-lock.json
 package.json
+public/board.jpg
 public/map.json
 public/neighborhoods.json
 public/notices.txt
@@ -146,6 +147,7 @@ src/_pages/welcome/steps.tsx
 src/_pages/welcome/welcome-page.tsx
 src/entities/board/hooks.ts
 src/entities/board/index.ts
+src/entities/board/metadata.ts
 src/entities/board/model.ts
 src/entities/board/parts.tsx
 src/entities/board/rich-view.tsx

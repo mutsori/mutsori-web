@@ -3,8 +3,9 @@ import { LEAD_ISSUE, TOPICS, type Topic } from "@/shared/config";
 import type { Dot, Meaning } from "./layout";
 
 type Issue = { slug: string; short_title: string; question: string; topic: Topic; is_example: boolean };
-/** from은 이 이슈가 된 글이나 묶음이다. 은하에서 그 별의 자리를 이어받는다. */
-export type PublishedIssue = GraphNode & { slug: string; question: string; from?: GraphNode };
+/** tone은 먼저 공개한 이슈부터 센 차례다. 새 이슈가 생겨도 있던 별의 색이 바뀌지 않는다.
+ * from은 이 이슈가 된 글이나 묶음이다. 은하에서 그 별의 자리를 이어받는다. */
+export type PublishedIssue = GraphNode & { slug: string; question: string; tone: number; from?: GraphNode };
 export type Published = { nodes: PublishedIssue[]; colored: string[] };
 
 /** 이슈의 주제어. 목록에 보이고, 뜻이 가까워 이어진 선에 이름표로 붙는다. 벡터가 없을 때만 이 말로 잇는다.
@@ -21,7 +22,7 @@ export const KEYWORDS: Record<string, string[]> = {
 export function publishedIssues(issues: Issue[]): Published {
   const real = issues.filter((i) => !i.is_example);
   const nodes = [...real.filter((i) => i.slug === LEAD_ISSUE), ...real.filter((i) => i.slug !== LEAD_ISSUE)].slice(0, GRAPH_ISSUES).map((i) => ({
-    id: "issue:" + i.slug, slug: i.slug, title: i.short_title, question: i.question,
+    id: "issue:" + i.slug, slug: i.slug, title: i.short_title, question: i.question, tone: real.length - 1 - real.indexOf(i),
     tags: [TOPICS[i.topic], ...(KEYWORDS[i.slug] ?? [])], likes: 0,
   }));
   // 따로 모을 수 있는 분야는 태그 색의 수까지다. 넘는 분야는 "찬반 이슈"로 함께 모인다.

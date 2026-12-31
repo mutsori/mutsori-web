@@ -262,7 +262,7 @@ it("찬반 이슈는 공감 수와 상관없이 받은 순서대로 가운데부
 
 it("찬반 이슈가 된 묶음은 제 별 대신 그 자리에 이슈의 별을 놓고, 화면이 모르는 이슈면 보통 글로 남는다", () => {
   const node = (id: string, more = {}) => ({ id, title: id, tags: ["교통"], likes: 12, ...more });
-  const published = { nodes: ["bus", "law"].map((slug) => ({ id: "issue:" + slug, slug, title: slug, question: slug, tags: ["경제"], likes: 0 })), colored: ["경제"] };
+  const published = { nodes: ["bus", "law"].map((slug) => ({ id: "issue:" + slug, slug, title: slug, question: slug, tone: 0, tags: ["경제"], likes: 0 })), colored: ["경제"] };
   const ticket = node("ticket", { posts: ["a", "b"], issue: "bus" });
   const stars = starsOf(published, [node("old"), ticket, node("late", { issue: "new" })]);
   expect(stars.map((one) => one.id)).toEqual(["issue:law", "old", "issue:bus", "late"]);
@@ -285,7 +285,7 @@ it("찬반 이슈로 올라가면 공감이 같은 글이 있어도 그 자리�
   for (const n of [4, 30, 119]) for (const near of [undefined, sameTopic]) for (const count of [1, 12]) {
     const list = dots(n).map((d) => ({ ...d, likes: d.likes % 6 }));
     const risen = list.filter((_, i) => i % 9 === 3).slice(0, count);
-    const published = { nodes: [...three(), ...risen.map((d) => ({ ...three()[0], id: "issue:" + d.id, slug: d.id }))].map((issue) => ({ ...issue, question: issue.slug })), colored: [] };
+    const published = { nodes: [...three(), ...risen.map((d) => ({ ...three()[0], id: "issue:" + d.id, slug: d.id }))].map((issue) => ({ ...issue, question: issue.slug, tone: 0 })), colored: [] };
     const place = (stars: ReturnType<typeof starsOf>) => arrange(dotsOf(stars).seats, undefined, near);
     const before = place([...published.nodes.slice(0, 3), ...list]);
     const after = place(starsOf(published, list.map((d) => (risen.includes(d) ? { ...d, issue: d.id } : d))));
@@ -399,6 +399,10 @@ it("빈 게시판에는 예시를 뺀 공개 이슈를 정한 수까지 같은 �
   expect(colored).toEqual(["교육", "사회·젠더"]);
   expect(similarity(nodes[0], nodes[1])).toBe(0.5);
   expect(similarity(nodes[0], nodes[2])).toBe(0);
+  // 별의 색은 먼저 공개한 차례로 정해, 새 이슈가 생겨도 있던 이슈의 색은 그대로다.
+  const tones = (list: typeof rows) => Object.fromEntries(publishedIssues(list).nodes.map((node) => [node.slug, node.tone]));
+  expect(new Set(Object.values(tones(rows))).size).toBe(rows.length);
+  expect(tones([{ ...rows[0], slug: "newest" }, ...rows])).toMatchObject(tones(rows));
   // 홈의 첫 이슈는 오래됐어도 맨 앞이라 은하의 가운데에 놓인다.
   const lead = publishedIssues([...rows, { ...rows[0], slug: "chief-justice-impeachment" }]).nodes;
   expect(lead.slice(0, 3).map((node) => node.slug)).toEqual(["chief-justice-impeachment", "test-0", "test-1"]);

@@ -4,7 +4,7 @@ import { arrange, nearArm, scaleOf, separate, sparseSpots, type Meaning } from "
 import { labels, type LabelName } from "./labels";
 import { connect, constellation } from "./links";
 import { nebulae } from "./nebula";
-import { ISSUE_TONE, issueStars, satellites, STAR, tagColors } from "./nodes";
+import { ISSUE_TONE, ISSUE_TONES, issueStars, satellites, STAR, tagColors } from "./nodes";
 import { dotsOf, isIssue, pastIds } from "./published";
 import { detail } from "./quality";
 import { clusterStars, starField } from "./stars";
@@ -86,7 +86,7 @@ export function universe(canvas: HTMLCanvasElement, overlay: HTMLElement, render
         const previous = old.get(node.id) ?? pastIds(node).map((id) => old.get(id)).find(Boolean)
           ?? parents.get(node.id);
         const i = items.length;
-        const color = isIssue(node) ? ISSUE_TONE : colors[key];
+        const color = isIssue(node) ? ISSUE_TONES[node.tone % ISSUE_TONES.length] : colors[key];
         bodies.setColorAt(i, color);
         swarm.colors.setXYZ(i, color.r, color.g, color.b);
         bodies.geometry.attributes.bundle.setX(i, isIssue(node) ? STAR.issue : node.posts ? STAR.group : STAR.post);
