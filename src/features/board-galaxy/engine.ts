@@ -2,11 +2,12 @@ import { WebGLRenderer } from "three";
 import type { GraphNode } from "@/entities/board";
 import { frameBudget } from "./quality";
 import { bindControls } from "./controls";
+import type { Meaning } from "./layout";
 import { initialPitch, initialYaw, universe } from "./universe";
 
 export type Mode = "galaxy" | "tags";
 export type Engine = {
-  setData(nodes: GraphNode[], colored: string[]): void;
+  setData(nodes: GraphNode[], colored: string[], meaning?: Meaning): void;
   setMode(mode: Mode): void;
   setActive(id: string | null): void;
   setLocked(locked: boolean): void;
@@ -29,7 +30,7 @@ export function createGalaxy(canvas: HTMLCanvasElement, overlay: HTMLElement, ca
   const space = universe(canvas, overlay, renderer);
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const events = new AbortController(), { signal } = events;
-  let nodes: GraphNode[] = [], colored: string[] = [], active: string | null = null;
+  let nodes: GraphNode[] = [], colored: string[] = [], meaning: Meaning | undefined, active: string | null = null;
   let anchor: string | null = null;
   let locked = false, over = false, aiming = false, drag = false, visible = false, lost = false;
   let mode: Mode = "galaxy", yaw = initialYaw, pitch = initialPitch, velocity = 0, tilt = 0;
@@ -146,7 +147,7 @@ export function createGalaxy(canvas: HTMLCanvasElement, overlay: HTMLElement, ca
   const size = new ResizeObserver(() => {
     if (!canvas.clientWidth || !canvas.clientHeight) return;
     space.resize();
-    if (nodes.length && short !== (canvas.clientHeight < 300)) space.setData(nodes, colored);
+    if (nodes.length && short !== (canvas.clientHeight < 300)) space.setData(nodes, colored, meaning);
     short = canvas.clientHeight < 300;
     change = 1;
     request();
@@ -169,11 +170,12 @@ export function createGalaxy(canvas: HTMLCanvasElement, overlay: HTMLElement, ca
     visibility();
   }, { signal });
   return {
-    setData(data, tags) {
+    setData(data, tags, near) {
       change = nodes.length ? 0 : 1;
       nodes = data;
       colored = tags;
-      space.setData(nodes, colored);
+      meaning = near;
+      space.setData(nodes, colored, meaning);
       request();
     },
     setMode(next) {

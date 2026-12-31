@@ -1,34 +1,35 @@
 import {
   DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, Vector2, type Vector3,
 } from "three";
-import { GRAPH_SIZES } from "@/entities/board";
-import type { Dot } from "./layout";
+import { GRAPH_ISSUES, GRAPH_SIZES } from "@/entities/board";
+import { NEAR, type Dot, type Meaning } from "./layout";
 import type { LabelName } from "./labels";
 
 type End = { node: Dot; world: Vector3 };
 type Edge<T extends End> = { a: T; b: T; strong: boolean; tag: string; bend: number; under: boolean };
 
-/** 선택한 글의 가까운 이웃 셋과 나머지 글마다 가장 가까운 이웃을 잇는다.
- * 글이 셋 이하이면 태그가 겹치는 쌍을 모두 잇는다.
- * 실제로 겹치는 태그 이름을 선과 함께 보관한다. 글 수가 많아도 관계를 없애지 않는다. */
-export function connect<T extends End>(items: T[], active: string | null) {
+/** 뜻이 가까운 점끼리 잇는다. 선택한 점은 가까운 이웃 셋과, 나머지는 저마다 가장 가까운 이웃 하나와 잇는다.
+ * 점이 셋 이하이면 가까운 쌍을 모두 잇는다.
+ * 가까운지는 서버가 벡터로 계산한 값으로 보고, 벡터가 없는 점이 낀 쌍은 전처럼 같은 태그가 있는지로 본다.
+ * 두 점이 함께 가진 태그나 주제어가 있으면 그 이름을 선과 함께 보관하고, 없으면 이름 없이 잇는다. */
+export function connect<T extends End>(items: T[], active: string | null, meaning?: Meaning) {
   const edges: Edge<T>[] = [];
   const used = new Set<number>(), few = items.length <= 3;
   const selected = items.findIndex((p) => p.node.id === active);
   for (let i = 0; i < items.length; i++) {
     const a = items[i], strong = i === selected;
-    const near: { index: number; tag: string; d: number }[] = [];
+    const near: { index: number; tag: string; score: number; d: number }[] = [];
     for (let j = 0; j < items.length; j++) {
       if (j === i || j === selected) continue;
-      const b = items[j], d = a.world.distanceToSquared(b.world);
-      if (!strong && !few && near.length && d >= near[0].d) continue;
-      const tag = a.node.tags.find((t) => b.node.tags.includes(t));
-      if (!tag) continue;
-      if (!strong && !few) near.length = 0;
-      near.push({ index: j, tag, d });
+      const b = items[j];
+      const known = meaning?.(a.node.id, b.node.id);
+      const tag = a.node.tags.find((t) => b.node.tags.includes(t)) ?? "";
+      if (known === undefined ? !tag : known < NEAR) continue;
+      near.push({ index: j, tag, score: known ?? NEAR, d: a.world.distanceToSquared(b.world) });
     }
-    if (strong) near.sort((a, b) => a.d - b.d);
-    for (const { index, tag } of near.slice(0, 3)) {
+    // 뜻이 가까운 순서, 같으면 은하에서 가까운 순서다.
+    near.sort((a, b) => b.score - a.score || a.d - b.d);
+    for (const { index, tag } of near.slice(0, strong || few ? 3 : 1)) {
       const pair = Math.min(i, index) * items.length + Math.max(i, index);
       if (used.has(pair)) continue;
       used.add(pair);
@@ -45,7 +46,7 @@ export function connect<T extends End>(items: T[], active: string | null) {
 
 /** 선 하나당 두 끝점만 GPU에 보내고 두께와 곡률은 정점 셰이더에서 계산한다. */
 export function constellation() {
-  const count = GRAPH_SIZES.wide + 2;
+  const count = GRAPH_SIZES.wide + GRAPH_ISSUES + 2;
   const strip = new PlaneGeometry(1, 2, 16);
   const start = new InstancedBufferAttribute(new Float32Array(count * 4), 4);
   const end = new InstancedBufferAttribute(new Float32Array(count * 4), 4);
@@ -96,7 +97,7 @@ export function constellation() {
       const bend = under ? -0.3 * (b.x - a.x) / Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)) : side;
       start.setXYZW(i, a.x, a.y, a.z, Number(strong));
       end.setXYZW(i, b.x, b.y, b.z, bend);
-      if ((dense && !strong) || names.length >= limit || names.some((n) => n.title === "#" + tag)) return;
+      if (!tag || (dense && !strong) || names.length >= limit || names.some((n) => n.title === "#" + tag)) return;
       names.push({
         title: "#" + tag,
         x: (a.x + b.x) / 2 + (b.y - a.y) * bend,

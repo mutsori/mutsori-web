@@ -5,4 +5,4 @@ export {
 export { IssuePath, SrOnly, StanceTag, TimeAgo } from "./parts";
 export { RichView, richStyle } from "./rich-view";
 export { NO_STANCE, stanceError, StancePicker, type StanceChoice } from "./stance-picker";
-export { alike, prepare, similarity, type Prepared } from "@/shared/lib/similar";
+export { alike, closeness, prepare, similarity, type Prepared } from "@/shared/lib/similar";

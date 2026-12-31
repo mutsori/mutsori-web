@@ -1,8 +1,8 @@
 "use client";
-import { useEffect, useRef, type CSSProperties, type MouseEvent } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
 import styled from "styled-components";
 import { nodeHref, type Published } from "@/features/board-galaxy";
-import { pageWindow, refreshMyBoard, SORTS, SrOnly, TimeAgo, useMyBoard, usePosts, type PostPage, type PostSummary, type Sort } from "@/entities/board";
+import { pageWindow, PINNED_ISSUES, refreshMyBoard, SORTS, SrOnly, TimeAgo, useMyBoard, usePosts, type PostPage, type PostSummary, type Sort } from "@/entities/board";
 import { useMe } from "@/entities/me";
 import { send } from "@/shared/api";
 import { Segments, Sub, TextButton, toast } from "@/shared/ui";
@@ -47,7 +47,6 @@ const Pinned = styled.ul`
   @media (hover:hover) { a:hover span { text-decoration:underline; text-underline-offset:3px } }
   b { flex:none; padding:1px 7px; border:1px solid var(--ink); border-radius:var(--radius-pill); font-size:var(--text-sm); font-weight:700 }
   [data-words] { display:flex; flex-wrap:wrap; gap:0 var(--space-3); color:var(--sub); font-size:var(--text-sm); line-height:1.7 }
-  [data-words] i { display:inline-block; width:9px; height:9px; margin-right:6px; border-radius:50%; background:var(--tone) }
 `;
 const Pages = styled.nav`
   font-family:system-ui,sans-serif;
@@ -117,8 +116,8 @@ export function BoardList({ published, rendered, sort, tag, page, active, onPoin
     if (result.error !== undefined) return toast(result.error);
     await refreshMyBoard();
   }
-  // 글이 하나도 없으면 그래프가 찬반 이슈를 대신 띄운다. 그때만 고정한 줄과 그래프를 잇는다.
-  const inGraph = !tag && current && list?.total === 0;
+  // 태그로 거르지 않았으면 그래프가 찬반 이슈를 글과 함께 띄운다. 그때만 고정한 줄과 그래프를 잇는다.
+  const inGraph = !tag;
   return (
     <div ref={top} style={{ scrollMarginTop: 10 }}>
       <Tools>
@@ -126,12 +125,12 @@ export function BoardList({ published, rendered, sort, tag, page, active, onPoin
       </Tools>
       {published.nodes.length > 0 && (
         <Pinned aria-label="고정한 찬반 이슈">
-          {published.nodes.map((issue) => (
+          {published.nodes.slice(0, PINNED_ISSUES).map((issue) => (
             <li key={issue.id} data-active={(inGraph && active === issue.id) || undefined}
               onPointerEnter={(event) => { if (inGraph && event.pointerType === "mouse") onPoint(issue.id); }}>
               <a href={nodeHref(issue)} onFocus={() => { if (inGraph) onPoint(issue.id); }}><b>찬반 이슈</b><span>{issue.title}</span></a>
               <div data-words>
-                <span>{inGraph && <i style={{ "--tone": `var(--tag-${published.colored.indexOf(issue.tags[0]) + 1})` } as CSSProperties} />}{issue.tags[0]}</span>
+                <span>{issue.tags[0]}</span>
                 {issue.tags.slice(1).map((word) => <span key={word}>#{word}</span>)}
               </div>
             </li>

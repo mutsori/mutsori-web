@@ -34,25 +34,38 @@ export const alike = (a: Prepared, b: Prepared) => (tagOverlap(a.tags, b.tags) +
 /** 0(전혀 다름)에서 1(태그와 제목이 같음)까지. 순서를 바꿔도 값이 같다. */
 export const similarity = (a: Alike, b: Alike) => alike(prepare(a), prepare(b));
 
+/**
+ * 벡터의 코사인을 0(관계없음)에서 1(거의 같은 질문)로 편다. 은하가 alike 대신 쓴다.
+ * 실측(gemini-embedding-2, 제목과 본문): 관계없는 글끼리 0.70~0.78, 느슨하게 관련 0.80~0.84, 거의 같은 질문 0.86~0.94.
+ * 0.72를 0, 0.92를 1로 잡으면 느슨하게 관련된 글의 아래 끝(0.80)이 0.4다.
+ */
+export const closeness = (cosine: number) => Math.max(0, Math.min(1, (cosine - 0.72) / 0.2));
+
 /** 관리자에게 합치기 후보로 보여 줄 기준. 제목이 조금이라도 겹치고 전체 점수가 이만큼은 되어야 한다. */
 export const CANDIDATE = { score: 0.3, title: 0.1 };
 
-/**
- * 비슷한 글끼리 이어 무리를 만든다. 이어진 글은 한 무리가 되고, 점수는 무리 안에서 가장 높은 값이다.
- * 같은 자료면 순서까지 늘 같다. 점수가 높은 무리부터, 무리 안에서는 받은 순서대로다.
- */
-export function clusters<T extends Alike & { id: string }>(posts: T[], limit = CANDIDATE): { score: number; posts: T[] }[] {
+/** 비슷하다고 본 두 글. 받은 순서의 자리 둘과 점수다. */
+export type Pair = [number, number, number];
+/** 기준을 넘는 쌍을 모두 찾는다. */
+export function alikePairs(posts: Alike[], limit = CANDIDATE): Pair[] {
   const ready = posts.map(prepare);
-  const root = posts.map((_, i) => i);
-  const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])));
-  const best = new Map<number, number>();
-  const pairs: [number, number, number][] = [];
+  const pairs: Pair[] = [];
   for (let i = 0; i < posts.length; i++)
     for (let j = i + 1; j < posts.length; j++) {
       if (titleOverlap(ready[i].grams, ready[j].grams) < limit.title) continue;
       const score = alike(ready[i], ready[j]);
       if (score >= limit.score) pairs.push([i, j, score]);
     }
+  return pairs;
+}
+/**
+ * 쌍으로 이어진 글을 한 무리로 모은다. 점수는 무리 안에서 가장 높은 값이다.
+ * 같은 자료면 순서까지 늘 같다. 점수가 높은 무리부터, 무리 안에서는 받은 순서대로다.
+ */
+export function gather<T extends { id: string }>(posts: T[], pairs: Pair[]): { score: number; posts: T[] }[] {
+  const root = posts.map((_, i) => i);
+  const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])));
+  const best = new Map<number, number>();
   for (const [i, j] of pairs) root[find(j)] = find(i);
   for (const [i, , score] of pairs) best.set(find(i), Math.max(best.get(find(i)) ?? 0, score));
   return [...best].map(([head, score]) => ({ score, posts: posts.filter((_, i) => find(i) === head) }))

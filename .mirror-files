@@ -200,6 +200,7 @@ src/features/profile/demographics.tsx
 src/features/profile/index.ts
 src/features/profile/self-leaning.tsx
 src/features/voice/device.ts
+src/features/voice/guide.ts
 src/features/voice/index.ts
 src/features/voice/join-modal.tsx
 src/features/voice/kept-store.ts

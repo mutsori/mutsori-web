@@ -1,15 +1,20 @@
 import { Matrix4, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
-import { GRAPH_SIZES, type GraphNode } from "@/entities/board";
-import { arrange, nearArm, scaleOf, separate, sparseSpots } from "./layout";
+import { GRAPH_ISSUES, GRAPH_SIZES, type GraphNode } from "@/entities/board";
+import { arrange, nearArm, scaleOf, separate, sparseSpots, type Meaning } from "./layout";
 import { labels, type LabelName } from "./labels";
 import { connect, constellation } from "./links";
 import { nebulae } from "./nebula";
-import { issueStars, satellites, tagColors } from "./nodes";
+import { ISSUE_TONE, issueStars, satellites, STAR, tagColors } from "./nodes";
+import { dotsOf, isIssue, pastIds } from "./published";
 import { detail } from "./quality";
 import { clusterStars, starField } from "./stars";
 
 export const initialYaw = 1.11, initialPitch = 0.57;
 const distance = 3;
+/** 한 번에 그리는 점의 한도. 글과 함께 띄우는 찬반 이슈까지다. */
+const CAPACITY = GRAPH_SIZES.wide + GRAPH_ISSUES;
+/** 찬반 이슈끼리 모이는 성단의 번호. 태그 색을 받지 않은 글은 0이다. */
+const ISSUES = -1;
 type Cluster = { title: string; center: Vector3; size: number };
 type Body = {
   node: GraphNode;
@@ -29,14 +34,15 @@ export function universe(canvas: HTMLCanvasElement, overlay: HTMLElement, render
   const phone = canvas.clientHeight < 300;
   const { field, spiral, lanes, nearby } = starField(phone);
   const { clouds, noise } = nebulae(phone);
-  const bodies = issueStars(GRAPH_SIZES.wide), swarm = satellites(GRAPH_SIZES.wide);
+  const bodies = issueStars(CAPACITY), swarm = satellites(CAPACITY);
   const colors = tagColors(canvas), captions = labels(overlay);
   const links = constellation(), stars = clusterStars();
-  const clusters = colors.map(() => stars.clone());
+  // 태그 색마다 하나, 찬반 이슈에 하나다.
+  const clusters = [...colors, ISSUE_TONE].map(() => stars.clone());
   scene.add(field, spiral, lanes, nearby, clouds, bodies, swarm.dust, links.lines, ...clusters);
   let width = 0, height = 0, radius = 0, ratio = 1, level = 0;
   let items: Body[] = [], groups: Cluster[] = [];
-  let edges: ReturnType<typeof connect<Body>> = [], connected: string | null | undefined;
+  let edges: ReturnType<typeof connect<Body>> = [], connected: string | null | undefined, meaning: Meaning | undefined;
   const matrix = new Matrix4(), point = new Vector3(), target = new Vector3();
 
   function resize() {
@@ -54,33 +60,38 @@ export function universe(canvas: HTMLCanvasElement, overlay: HTMLElement, render
     camera.updateProjectionMatrix();
   }
 
-  function setData(nodes: GraphNode[], colored: string[]) {
+  function setData(nodes: GraphNode[], colored: string[], near?: Meaning) {
+    meaning = near;
     const old = new Map(items.map((p) => [p.node.id, p]));
     const short = height < 300;
-    const spots = nodes.length <= 3 ? sparseSpots(nodes, short) : arrange(nodes);
-    const buckets = new Map([...colored.map((_, i) => i + 1), 0].map((i) => [i, [] as GraphNode[]]));
-    const tone = (n: GraphNode) => colored.indexOf(n.tags[0]) + 1;
+    const { dots, seats } = dotsOf(nodes);
+    const placed = seats.length <= 3 ? sparseSpots(seats, short, meaning) : arrange(seats, undefined, meaning);
+    const spots = new Map(nodes.map((node, i) => [node, placed.get(seats[i].id)!]));
+    const buckets = new Map([...colored.map((_, i) => i + 1), 0, ISSUES].map((i) => [i, [] as GraphNode[]]));
+    // 분야가 색을 받은 태그와 같은 이슈는 그 성단에, 나머지 이슈는 찬반 이슈 성단에 둔다.
+    const tone = (n: GraphNode) => colored.indexOf(n.tags[0]) + 1 || (isIssue(n) ? ISSUES : 0);
     for (const node of nodes) buckets.get(tone(node))!.push(node);
     const sets = [...buckets].filter(([, list]) => list.length);
-    const common = Math.min(...sets.map(([, list]) => scaleOf(list)));
-    const parents = new Map(items.flatMap((p) => (p.node.posts ?? []).map((id) => [id, p] as const)));
+    const common = Math.min(...sets.map(([, list]) => scaleOf(list.map((node) => dots.get(node)!))));
+    const parents = new Map(items.flatMap((p) => pastIds(p.node).map((id) => [id, p] as const)));
     groups = [];
     items = [];
     for (const [key, list] of sets) {
-      const group = { title: key ? "#" + colored[key - 1] : "그 밖의 태그", center: new Vector3(), size: 0 };
+      const group = { title: key === ISSUES ? "찬반 이슈" : key ? "#" + colored[key - 1] : "그 밖의 태그", center: new Vector3(), size: 0 };
       groups.push(group);
-      const local = arrange(list, common);
+      const local = arrange(list.map((node) => dots.get(node)!), common, meaning);
       for (const node of list) {
-        const p = nearArm(spots.get(node.id)!), g = local.get(node.id)!;
+        const p = nearArm(spots.get(node)!), g = local.get(node.id)!;
         const home = new Vector3(p.u, p.h, p.v);
-        const previous = old.get(node.id) ?? node.posts?.map((id) => old.get(id)).find(Boolean)
+        const previous = old.get(node.id) ?? pastIds(node).map((id) => old.get(id)).find(Boolean)
           ?? parents.get(node.id);
         const i = items.length;
-        bodies.setColorAt(i, colors[key]);
-        swarm.colors.setXYZ(i, colors[key].r, colors[key].g, colors[key].b);
-        bodies.geometry.attributes.bundle.setX(i, Number(Boolean(node.posts)));
+        const color = isIssue(node) ? ISSUE_TONE : colors[key];
+        bodies.setColorAt(i, color);
+        swarm.colors.setXYZ(i, color.r, color.g, color.b);
+        bodies.geometry.attributes.bundle.setX(i, isIssue(node) ? STAR.issue : node.posts ? STAR.group : STAR.post);
         items.push({
-          node, home, size: p.r * (nodes.length <= 3 ? 0.32 : 0.24),
+          node, home, size: (p.shown ?? p.r) * (nodes.length <= 3 ? 0.32 : 0.24),
           cluster: group, offset: new Vector3(g.u, g.h, g.v), small: g.r * 0.73,
           from: previous?.world.clone() ?? home, before: previous?.radius ?? 0,
           world: home.clone(), radius: 0, x: 0, y: 0, z: 0, r: 0,
@@ -140,7 +151,7 @@ export function universe(canvas: HTMLCanvasElement, overlay: HTMLElement, render
       }
     }
     if (connected !== active) {
-      edges = connect(items, active);
+      edges = connect(items, active, meaning);
       connected = active;
     }
     const anchor = items.find((p) => p.node.id === view.anchor);
