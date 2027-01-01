@@ -103,7 +103,7 @@ export function Account() {
                 <Sub>분야를 누르면 관련 이슈를 볼 수 있어요.</Sub>
                 <FieldScoreList version={me.diagnosis.version} fields={me.diagnosis.fields} />
               </Disclosure>
-              <ButtonLink data-wide style={{ marginTop: 8 }} href="/leaning">다시 진단하기</ButtonLink>
+              <ButtonLink data-wide style={{ marginTop: 8 }} href="/leaning">결과 공유하거나 다시 진단하기</ButtonLink>
             </>
           ) : (
             <>

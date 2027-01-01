@@ -4,11 +4,11 @@ import { useLayoutEffect, useRef, useState } from "react";
 import styled from "styled-components";
 import { refreshResults } from "@/entities/issue";
 import {
-  decodeResult, describeResult, DiagnosisMark, draftKey, encodeResult, FieldScoreList, FIELDS, forgetResult, keepResult, readResult, scoreAnswers, WAIT,
+  BAND_NAMES, decodeResult, describeResult, DiagnosisMark, draftKey, encodeResult, FieldScoreList, FIELDS, forgetResult, keepResult, readResult, scoreAnswers, WAIT,
   type Answer, type Band, type SavedResult,
 } from "@/entities/leaning";
 import { useMe } from "@/entities/me";
-import { send, type Survey } from "@/shared/api";
+import { send, type Me, type Survey } from "@/shared/api";
 import { TOPICS } from "@/shared/config";
 import { Box, Button, ButtonLink, Checkbox, Disclosure, ErrorText, Stack, Sub, TextButton, TextLink, toast, WaitText } from "@/shared/ui";
 import { QuestionStep } from "./question";
@@ -71,11 +71,19 @@ function address(code?: string) {
   const next = location.pathname + location.search + (code ? "#" + code : "");
   if (next !== location.pathname + location.search + location.hash) history.replaceState(null, "", next);
 }
-/** stored가 false면 이 브라우저에 남기지 못해 이 탭에서만 보인다. */
+/** stored가 false면 이 브라우저에 남기지 못했거나 프로필에서 가져온 결과다. */
 type Mine = SavedResult & { stored: boolean };
+/** 프로필에 저장한 결과. 다른 기기에서도 로그인하면 이어서 보인다. */
+function profileResult(me: Me | null | undefined, version: number): Mine | undefined {
+  if (!me?.diagnosis) return undefined;
+  const code = encodeResult(me.diagnosis);
+  const result = decodeResult(code, version);
+  return result && { code, result, stored: false };
+}
 
 export function LeaningSurvey({ version, questions, back }: Survey & { back?: string }) {
   const router = useRouter();
+  const { me, failed } = useMe();
   const [{ step, answers, review }, setDraft] = useState(START);
   const [friend, setFriend] = useState<Band>();
   /** 이 브라우저에 남긴 결과. 처음 화면에서 다시 진단하려는 동안에는 비운다. */
@@ -86,6 +94,8 @@ export function LeaningSurvey({ version, questions, back }: Survey & { back?: st
   /* 예약된 넘김이 그사이 바뀐 답을 옛 값으로 덮지 않도록 가장 최근 답을 따로 든다. */
   const latest = useRef(START);
   const shown = useRef<string>(undefined);
+  /** 다시 진단하려고 처음 화면으로 갔으면 프로필의 결과를 도로 띄우지 않는다. */
+  const restarted = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const show = (result?: Mine) => {
     shown.current = result?.code;
@@ -101,7 +111,6 @@ export function LeaningSurvey({ version, questions, back }: Survey & { back?: st
   };
   // 저장된 결과는 서버가 모르므로 첫 화면을 그리기 직전에 읽는다.
   useLayoutEffect(() => {
-    delete document.documentElement.dataset[WAIT];
     let other: Band | undefined;
     try { other = readBand(sessionStorage.getItem(compareKey) ?? ""); } catch { /* 비교 없이 진단한다. */ }
     let draft = readDraft(version, questions.length);
@@ -115,30 +124,44 @@ export function LeaningSurvey({ version, questions, back }: Survey & { back?: st
         draft = START;
       }
     }
-    /** 주소의 코드가 이 브라우저의 결과와 다르면 받은 링크로 보고 결과 링크 화면으로 넘긴다. */
-    const arrive = () => {
-      const code = location.hash.slice(1);
-      const linked = decodeResult(code, version);
-      if (linked && code !== shown.current) {
-        setLeaving(true);
-        router.replace(`${resultPath(linked.band)}#${code}`);
-        return true;
-      }
-      if (shown.current && latest.current.step < 0) address(shown.current);
-      return false;
-    };
     setFriend(other);
     if (other && draft.step < 0 && !result) draft = { step: 0, answers: [] };
     latest.current = draft;
     setDraft(draft);
     show(result);
+    return () => clearTimeout(timer.current);
+  }, [version]);
+  // 내 정보를 받은 뒤에야 주소의 코드가 내 것인지, 프로필에 저장한 결과가 있는지 안다. 위의 효과 다음에 실행되어야 한다.
+  useLayoutEffect(() => {
+    const known = me !== undefined || failed;
+    const profile = profileResult(me, version);
+    const open = (result: Mine) => {
+      latest.current = START;
+      setDraft(START);
+      show(result);
+    };
+    /** 주소의 코드가 이 브라우저의 결과도 프로필의 결과도 아니면 받은 링크로 보고 결과 링크 화면으로 넘긴다. */
+    const arrive = () => {
+      const code = location.hash.slice(1);
+      const linked = decodeResult(code, version);
+      if (linked && code !== shown.current) {
+        if (!known) return;
+        if (code !== profile?.code) {
+          setLeaving(true);
+          router.replace(`${resultPath(linked.band)}#${code}`);
+          return;
+        }
+        open(profile);
+      }
+      // 문항에 답하기 시작했으면 그것이 먼저다.
+      if (profile && !shown.current && !restarted.current && !latest.current.answers.length) open(profile);
+      if (shown.current && latest.current.step < 0) address(shown.current);
+      if (known || shown.current || latest.current.step >= 0) delete document.documentElement.dataset[WAIT];
+    };
     arrive();
     addEventListener("hashchange", arrive);
-    return () => {
-      removeEventListener("hashchange", arrive);
-      clearTimeout(timer.current);
-    };
-  }, [version]);
+    return () => removeEventListener("hashchange", arrive);
+  }, [version, me, failed]);
   const save = (next: Draft) => {
     latest.current = next;
     setDraft(next);
@@ -152,6 +175,7 @@ export function LeaningSurvey({ version, questions, back }: Survey & { back?: st
     pause();
     const done = next.step >= questions.length ? settle(next.answers) : undefined;
     if (next.step < 0) {
+      restarted.current = true;
       setFriend(undefined);
       rememberFriend();
     }
@@ -243,8 +267,7 @@ export function LeaningSurvey({ version, questions, back }: Survey & { back?: st
         <Sub>분야를 누르면 관련 이슈가 있는지 볼 수 있어요.</Sub>
         <FieldScoreList version={edition} fields={fields} />
       </section>
-      {kept?.answers && <Save back={back} version={version} answers={kept.answers} />}
-      {kept && !kept.answers && <Sub>{edition !== version && "문항이 바뀌었어요. "}다시 진단하면 프로필에 저장할 수 있어요.</Sub>}
+      {kept && <Save back={back} version={version} kept={kept} />}
       <Kept>
         <Button type="button" onClick={() => update(START)}>다시 진단하기</Button>
         {kept?.stored && <TextButton type="button" onClick={erase}>이 기기에서 결과 지우기</TextButton>}
@@ -253,34 +276,47 @@ export function LeaningSurvey({ version, questions, back }: Survey & { back?: st
   );
 }
 
-function Save({ answers, version, back }: { back?: string; version: number; answers: Answer[] }) {
+function Save({ kept: { code, result, answers }, version, back }: { back?: string; version: number; kept: Mine }) {
   const { me, refresh } = useMe();
   const router = useRouter();
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   if (me === undefined) return null;
+  const old = me?.diagnosis;
+  const renewed = result.version !== version && "문항이 바뀌었어요. ";
+  if (old && encodeResult(old) === code) return <Box>
+    <BadgeTitle>프로필에 저장한 결과예요 <DiagnosisMark /></BadgeTitle>
+    {renewed && <Sub>{renewed}다시 진단하면 새 결과로 바꿀 수 있어요.</Sub>}
+    <TextLink href="/me">내 프로필 보기</TextLink>
+  </Box>;
+  if (!answers) return <Sub>{renewed}다시 진단하면 프로필에 저장할 수 있어요.</Sub>;
   if (!me) return <Box><p style={{ marginBottom: 12 }}>로그인하면 결과를 저장하고 프로필에 진단 완료 배지를 달 수 있어요.</p><ButtonLink data-variant="solid" href="/login?next=/leaning">로그인하기</ButtonLink></Box>;
   if (!me.residence) return <Box><p style={{ marginBottom: 12 }}>저장하려면 사는 지역을 먼저 골라 주세요.</p><ButtonLink data-variant="solid" href="/welcome?next=/leaning">지역 고르기</ButtonLink></Box>;
   return (
     <Box>
-      <BadgeTitle>프로필에 배지 달기 <DiagnosisMark /></BadgeTitle>
-      <p style={{ marginTop: 4 }}>정치 성향은 법으로 보호하는 민감정보예요. 누구의 성향인지는 표시하지 않고, 성향별 의견과 지역의 평균 성향을 보여줄 때만 써요. 동의하지 않아도 의견은 낼 수 있어요.</p>
-      <Checkbox checked={consent} onChange={() => setConsent(!consent)}>성향 정보를 저장하는 데 동의해요.</Checkbox>
+      {old ? <>
+        <h2>프로필의 결과 바꾸기</h2>
+        <p style={{ marginTop: 4, marginBottom: 12 }}>프로필에는 전에 한 진단 결과({BAND_NAMES[old.band]})가 저장되어 있어요.</p>
+      </> : <>
+        <BadgeTitle>프로필에 배지 달기 <DiagnosisMark /></BadgeTitle>
+        <p style={{ marginTop: 4 }}>정치 성향은 법으로 보호하는 민감정보예요. 누구의 성향인지는 표시하지 않고, 성향별 의견과 지역의 평균 성향을 보여줄 때만 써요. 동의하지 않아도 의견은 낼 수 있어요.</p>
+        <Checkbox checked={consent} onChange={() => setConsent(!consent)}>성향 정보를 저장하는 데 동의해요.</Checkbox>
+      </>}
       {error && <ErrorText role="alert"><WaitText>{error}</WaitText></ErrorText>}
-      <Button type="button" data-variant="solid" disabled={!consent || busy} onClick={async () => {
+      <Button type="button" data-variant="solid" disabled={(!old && !consent) || busy} onClick={async () => {
         setBusy(true);
         setError("");
-        const result = await send("POST", "/api/leaning", { method: "diagnosis", version, answers, consent });
+        const result = await send("POST", "/api/leaning", { method: "diagnosis", version, answers, consent: true });
         if (result.error !== undefined) { setError(result.error); setBusy(false); return; }
         store(version, null);
         rememberFriend();
         if (!me.held) refreshResults(...Object.keys(me.voices));
         await refresh();
-        toast("진단 결과를 저장했어요");
+        toast(old ? "프로필의 결과를 바꿨어요" : "진단 결과를 저장했어요");
         if (back) router.replace(back);
         else router.push("/me");
-      }}>저장하고 배지 받기</Button>
+      }}>{old ? "이 결과로 바꾸기" : "저장하고 배지 받기"}</Button>
     </Box>
   );
 }

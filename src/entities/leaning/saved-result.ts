@@ -61,8 +61,8 @@ export function forgetResult(store = disk()) {
 /** 진행 중인 답을 탭에 두는 자리. 설문 화면이 쓰고 지운다. */
 export const draftKey = (version: number | "") => `mutsori-leaning-${version}`;
 /**
- * 서버는 # 뒤와 브라우저에 남긴 결과를 모른다. 진단 화면에 읽을 것이 있으면 서버가 그린 첫 화면을 그리기 전에 표시해 두고,
+ * 서버는 # 뒤와 브라우저에 남긴 결과를 모른다. 진단 화면에 읽을 것이 있거나 로그인해서 프로필의 결과가 있을 수 있으면 서버가 그린 첫 화면을 그리기 전에 표시해 두고,
  * 화면이 그 값을 읽은 뒤 표시를 지운다. 표시가 있는 동안 바뀔 자리를 가린다. 값이 있는지만 보고 어디에도 보내지 않는다.
  */
 export const WAIT = "leaning";
-export const waitForResult = `try{if(/^\\/leaning(\\/|$)/.test(location.pathname)&&(location.hash.length>1||localStorage.getItem("${RESULT_KEY}")||Object.keys(sessionStorage).some(k=>k.startsWith("${draftKey("")}"))))document.documentElement.dataset.${WAIT}="wait"}catch{}`;
+export const waitForResult = `try{if(/^\\/leaning(\\/|$)/.test(location.pathname)&&(location.hash.length>1||(location.pathname==="/leaning"&&document.cookie.includes("ms_in=1"))||localStorage.getItem("${RESULT_KEY}")||Object.keys(sessionStorage).some(k=>k.startsWith("${draftKey("")}"))))document.documentElement.dataset.${WAIT}="wait"}catch{}`;
